@@ -1,5 +1,20 @@
 @import "utility";
 
+// Navbar layout.
+//
+// The navbar is a single flex row. Its direct children are of two kinds:
+//
+// * Fixed-size items (`> * { flex: none }`): the brand, the menu button, the site links, the
+//   `__extra` groups, the language picker and the user menu. They never shrink; their width only
+//   changes in steps, at Bootstrap breakpoints (see the media queries at the end of this file) and
+//   with the text length limits below. Together they always take up much less than the navbar has.
+// * Dynamically shrinking items: the contest name (`__contests`), the countdown and the two
+//   `__flex` spacers around it. They take exactly the remaining space; the spacers (preferred
+//   width 60px) give way first, the countdown and the contest name down to their minimum.
+//
+// Do not put `overflow: hidden` on the navbar or on `__contests`: it would clip the dropdowns.
+// Text is truncated with an ellipsis only on the inner text elements.
+
 $oioioi-navbar-background: #222 !default;
 $oioioi-navbar-color: #cfcfcf !default;
 $oioioi-navbar-height: 50px !default;
@@ -21,14 +36,16 @@ $oioioi-navbar-avatar-size: 25px !default;
 $oioioi-navbar-time-changed-background: darken($primary, 20%) !default;
 $oioioi-navbar-user-changed-background: darken($danger, 20%) !default;
 
-// Breakpoint at which admin badges get shrunk to save some space
-$oioioi-navbar-badge-lg-width: 80px !default;
-$oioioi-navbar-contest-max-width: 220px !default;
-$oioioi-navbar-contest-md-max-width: 160px !default;
-$oioioi-navbar-contest-sm-max-width: 120px !default;
+// Upper limits of the fixed-size texts, beyond which they are cut with an ellipsis. The brand
+// limit is a string, because libsass cannot evaluate `min()` with mixed units.
+$oioioi-navbar-brand-max-width: unquote("min(30%, 16rem)") !default;
+$oioioi-navbar-username-max-width: 120px !default;
 
-// Breakpoint at which countdown text gets hidden
-$oioioi-navbar-countdown-breakpoint: 640px !default;
+// The smallest width of the contest name slot, when it is not empty.
+$oioioi-navbar-contests-min-width: 3rem !default;
+
+// Height of an image used as the always visible brand below the `lg` breakpoint
+$oioioi-navbar-brand-img-height: 20px !default;
 
 // For styling headers on small screen-sm-max
 $oioioi-navbar-dropdown-header-bgcolor: #e8e8e8 !default;
@@ -51,6 +68,11 @@ body {
   height: $oioioi-navbar-height;
   padding: 0 $padding-base-horizontal;
   z-index: 1000;
+
+  // Fixed-size by default; the dynamically shrinking items opt out below.
+  > * {
+    flex: none;
+  }
 
   // When admin time is set
   &--admin-time {
@@ -112,7 +134,9 @@ body {
 
   // Navbar sections special styles
   > .oioioi-navbar__brand {
+    @include text-overflow();
     color: $oioioi-navbar-default-brand-color;
+    max-width: $oioioi-navbar-brand-max-width;
 
     &:hover {
       color: $oioioi-navbar-default-brand-hover-color;
@@ -124,22 +148,52 @@ body {
     display: none;
   }
 
-  > .oioioi-navbar__countdown {
-    color: $oioioi-navbar-highlighted-color;
-    flex-shrink: 1;
-    overflow: hidden;
-    padding: 0 60px;
-  }
-
   > .oioioi-navbar__extra,
   > .oioioi-navbar__menu-uncollapsed {
     display: flex;
   }
 
-  // Fills empty space and pushes content to the right
+  // The user name is cut with an ellipsis, so a very long one cannot push other items out
+  > .oioioi-navbar__user .username {
+    @include text-overflow();
+    display: inline-block;
+    max-width: $oioioi-navbar-username-max-width;
+    vertical-align: middle;
+  }
+
+  // Dynamically shrinking items. `min-width: 0` lets them shrink below their content.
+  > .oioioi-navbar__contests {
+    flex: 0 100 auto;
+    min-width: 0;
+
+    &:has(> *) {
+      min-width: $oioioi-navbar-contests-min-width;
+    }
+
+    > .dropdown,
+    > .dropdown > .contest-picker {
+      min-width: 0;
+    }
+
+    > a {
+      @include text-overflow();
+      display: block;
+    }
+  }
+
+  > .oioioi-navbar__countdown {
+    color: $oioioi-navbar-highlighted-color;
+    flex: 0 100 auto;
+    min-width: 0;
+    overflow: hidden;
+    padding: 0;
+  }
+
+  // Spacers around the countdown: they fill empty space and push content to the right, but
+  // they are the first to give way when there is not enough room.
   > .oioioi-navbar__flex {
-    flex-grow: 100;
-    flex-shrink: 100;
+    flex: 1 1000 60px;
+    min-width: 0;
   }
 
   // Custom styles for certain elements
@@ -150,7 +204,6 @@ body {
     > .contest-name {
       @include text-overflow();
       margin-right: .5em;
-      max-width: $oioioi-navbar-contest-max-width;
     }
   }
 
@@ -164,25 +217,24 @@ body {
 }
 
 
-// Large screens
-// * Badges get shrunk
-@include media-breakpoint-down(xl) {
-  .oioioi-navbar,
-  .oioioi-navbar > .oioioi-navbar__extra,
-  .oioioi-navbar__menu-uncollapsed {
-    > a > .badge,
-    .dropdown > a > .badge {
-      max-width: $oioioi-navbar-badge-lg-width;
+// Below xxl
+// * Admin badges show only their icon
+@include media-breakpoint-down(xxl) {
+  .oioioi-navbar {
+    .badge-full {
+      display: none;
+    }
+
+    .badge-short {
+      display: inline;
     }
   }
 }
 
-// Medium screens
-// * Menu replaces brand
+// Below lg
+// * Menu replaces brand, unless the brand is marked as always visible
 // * Navbar links collapse to a dropdown menu
-// * Contest picker max width decreases
-// * Username and badges gets hidden (only icons)
-// * Countdown text padding gets reduced to 0
+// * The image of an always visible brand shrinks
 @include media-breakpoint-down(lg) {
   .oioioi-navbar {
     > .oioioi-navbar__menu {
@@ -197,9 +249,8 @@ body {
       display: none;
     }
 
-
-    .dropdown > .contest-picker > .contest-name {
-      max-width: $oioioi-navbar-contest-md-max-width;
+    > .oioioi-navbar__brand--always > img {
+      height: $oioioi-navbar-brand-img-height;
     }
 
     .dropdown-header {
@@ -210,28 +261,15 @@ body {
         margin-top: 0;
       }
     }
-
-
-    .badge-full {
-      display: none;
-    }
-
-    .badge-short {
-      display: inline;
-    }
-
-    > .oioioi-navbar__countdown {
-      padding: 0;
-    }
   }
 }
 
-// Small screens
+// Below md
 // * Navbar extras gets hidden
 // * Dropdown menus gets 100% width
 @include media-breakpoint-down(md) {
   .oioioi-navbar {
-     > .oioioi-navbar__extra {
+    > .oioioi-navbar__extra {
       display: none;
     }
 
@@ -247,32 +285,30 @@ body {
         padding: $oioioi-navbar-padding-base-vertical $oioioi-navbar-padding-base-horizontal;
       }
     }
-
-    .dropdown > .contest-picker > .contest-name {
-      max-width: $oioioi-navbar-contest-sm-max-width;
-    }
   }
 }
 
-// Even smaller screens
-// * Countdown text gets hidden
-@media (max-width: $oioioi-navbar-countdown-breakpoint) {
-  .oioioi-navbar > .oioioi-navbar__countdown {
-    padding: 0;
-
-    > .countdown-time {
-      display: none;
-    }
-  }
-}
-
-// Extra-small screens
-// * Username/login text gets hidden (only icon)
-// * Navbar padding gets removed
-@media (max-width: 575.98px)  {
+// Below sm
+// * Navbar and item paddings shrink
+// * Username/login text and countdown text get hidden (only icon and progress bar)
+@include media-breakpoint-down(sm) {
   .oioioi-navbar {
     padding: 0;
+
+    > a,
+    .dropdown > a {
+      padding: 0 4px;
+
+      > .badge {
+        margin-right: .25em;
+      }
+    }
+
     > .oioioi-navbar__user .username {
+      display: none;
+    }
+
+    > .oioioi-navbar__countdown > .countdown-time {
       display: none;
     }
   }
