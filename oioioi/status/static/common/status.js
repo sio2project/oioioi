@@ -4,7 +4,6 @@ $(function(){
 
     var promise_pending = null;
     var sync_time = 300000 + (Math.random() * 60000) | 0;
-    var sync_interval;
     var status_url = oioioi_base_url + 'status';
 
     var update_status_promise = function() {
@@ -60,7 +59,7 @@ $(function(){
         if (data.status_url) {
             status_url = data.status_url;
         }
-        sync_interval = setInterval(fetchUpdates, sync_time);
+        setInterval(fetchUpdates, sync_time);
     });
 
     $('#modal-outdated').on('hidden', function() {$(this).detach();});

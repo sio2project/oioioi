@@ -69,7 +69,8 @@ function checkAnswersInMeantime() {
         function (data) {
         newAnswersConfig.loadDateSeconds = data.timestamp;
         $.each(data.messages, function (key, val) {
-            var topic = val[0], msg = val[1], msg_id = val[2];
+            // val[0] is the topic.
+            var msg = val[1], msg_id = val[2];
             if (newAnswersConfig.visited[msg_id]) {
                 return;
             }
