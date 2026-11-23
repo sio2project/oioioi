@@ -1,0 +1,190 @@
+export class Autocomplete {
+    constructor(input, options = {}) {
+        this.input = input && input.jquery ? input[0] : input;
+        this.source = options.source;
+        this.minLength = options.minLength ?? 2;
+        this.maxItems = options.items ?? 10;
+        this.renderItem = options.render || ((item) => this._itemText(item));
+        this.onSelect = options.onSelect || null;
+        this.autoSelect = Boolean(options.autoSelect);
+        this.fitToElement = Boolean(options.fitToElement);
+
+        this.items = [];
+        this.activeIndex = -1;
+        this.shown = false;
+        this._requestId = 0;
+
+        this.menu = document.createElement("ul");
+        this.menu.className = "dropdown-menu";
+        this.menu.setAttribute("role", "listbox");
+        this.input.insertAdjacentElement("afterend", this.menu);
+
+        this.input.setAttribute("autocomplete", "off");
+        this.input.setAttribute("aria-autocomplete", "list");
+        this.input.setAttribute("aria-expanded", "false");
+
+        this._onInput = () => this.lookup();
+        this._onKeyDown = (e) => this._handleKeyDown(e);
+        this._onBlur = () => this.hide();
+        this._onMenuMouseDown = (e) => {
+            // Prevent the input from blurring before the click event fires.
+            e.preventDefault();
+        };
+
+        this.input.addEventListener("input", this._onInput);
+        this.input.addEventListener("keydown", this._onKeyDown);
+        this.input.addEventListener("blur", this._onBlur);
+        this.menu.addEventListener("mousedown", this._onMenuMouseDown);
+    }
+
+    setSource(fn) {
+        this.source = fn;
+    }
+
+    async lookup() {
+        const query = this.input.value;
+        if (query.length < this.minLength) {
+            this._requestId++;
+            this.hide();
+            return;
+        }
+
+        const requestId = ++this._requestId;
+        let results;
+        try {
+            results = await this.source(query);
+        } catch {
+            return;
+        }
+
+        if (requestId !== this._requestId) {
+            return;
+        }
+
+        if (!Array.isArray(results) || results.length === 0) {
+            this.hide();
+            return;
+        }
+
+        this._render(results, query);
+    }
+
+    show() {
+        this._positionMenu();
+        this.menu.classList.add("show");
+        this.shown = true;
+        this.input.setAttribute("aria-expanded", "true");
+    }
+
+    hide() {
+        this.menu.classList.remove("show");
+        this.shown = false;
+        this.activeIndex = -1;
+        this.items = [];
+        this.input.setAttribute("aria-expanded", "false");
+    }
+
+    select(item) {
+        this.hide();
+        if (this.onSelect) {
+            const nextValue = this.onSelect(item);
+            if (typeof nextValue === "string") {
+                this.input.value = nextValue;
+            }
+        } else {
+            this.input.value = this._itemText(item);
+        }
+    }
+
+    destroy() {
+        this.hide();
+        this.input.removeEventListener("input", this._onInput);
+        this.input.removeEventListener("keydown", this._onKeyDown);
+        this.input.removeEventListener("blur", this._onBlur);
+        this.menu.removeEventListener("mousedown", this._onMenuMouseDown);
+        this.menu.remove();
+    }
+
+    _itemText(item) {
+        if (typeof item === "string") {
+            return item;
+        }
+        return item && typeof item.name === "string" ? item.name : String(item ?? "");
+    }
+
+    _positionMenu() {
+        this.menu.style.top = `${this.input.offsetTop + this.input.offsetHeight}px`;
+        this.menu.style.left = `${this.input.offsetLeft}px`;
+        if (this.fitToElement) {
+            this.menu.style.minWidth = `${this.input.offsetWidth}px`;
+        }
+    }
+
+    _render(results, query) {
+        const sliced = this.maxItems > 0 ? results.slice(0, this.maxItems) : results;
+        this.items = sliced;
+        this.menu.replaceChildren();
+
+        sliced.forEach((item, index) => {
+            const li = document.createElement("li");
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "dropdown-item";
+            button.setAttribute("role", "option");
+
+            const rendered = this.renderItem(item, query);
+            if (rendered instanceof Node) {
+                button.appendChild(rendered);
+            } else {
+                button.textContent = String(rendered ?? "");
+            }
+
+            button.addEventListener("mouseenter", () => this._setActive(index));
+            button.addEventListener("click", () => this.select(item));
+
+            li.appendChild(button);
+            this.menu.appendChild(li);
+        });
+
+        this._setActive(this.autoSelect ? 0 : -1);
+        this.show();
+    }
+
+    _setActive(index) {
+        this.activeIndex = index;
+        const buttons = this.menu.querySelectorAll(".dropdown-item");
+        buttons.forEach((btn, i) => {
+            const isActive = i === index;
+            btn.classList.toggle("active", isActive);
+            btn.setAttribute("aria-selected", isActive ? "true" : "false");
+        });
+    }
+
+    _handleKeyDown(e) {
+        if (!this.shown || this.items.length === 0) {
+            return;
+        }
+
+        if (e.key === "ArrowDown") {
+            e.preventDefault();
+            const next = (this.activeIndex + 1) % this.items.length;
+            this._setActive(next);
+        } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            const prev = this.activeIndex <= 0 ? this.items.length - 1 : this.activeIndex - 1;
+            this._setActive(prev);
+        } else if (e.key === "Enter") {
+            if (this.activeIndex >= 0 && this.activeIndex < this.items.length) {
+                e.preventDefault();
+                this.select(this.items[this.activeIndex]);
+            } else {
+                this.hide();
+            }
+        } else if (e.key === "Escape") {
+            e.preventDefault();
+            this.hide();
+        }
+    }
+}
+
+window.Autocomplete = Autocomplete;
