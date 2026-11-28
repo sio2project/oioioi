@@ -1,3 +1,5 @@
+/* global alertText */
+
 var newAnswersConfig = {};
 newAnswersConfig.pollingTimeout = 5000;
 newAnswersConfig.loadDateSeconds = 0;

@@ -1,3 +1,5 @@
+/* global Problem */
+
 var Contest = (function() {
     "use strict";
 
