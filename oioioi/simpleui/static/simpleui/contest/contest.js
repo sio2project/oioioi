@@ -14,7 +14,7 @@ var Contest = (function() {
 
     Contest.prototype._setupProblems = function() {
         for (var problem_name in this.contestData) {
-            if (this.contestData.hasOwnProperty(problem_name)) {
+            if (Object.prototype.hasOwnProperty.call(this.contestData, problem_name)) {
                 var scores = this.contestData[problem_name].scores;
                 var max_score = this.contestData[problem_name].max_score;
 
