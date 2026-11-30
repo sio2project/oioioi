@@ -12,6 +12,17 @@ Then run::
 
 and restart the judging machines.
 
+memcached client
+----------------
+
+OIOIOI now uses *pymemcache* instead of *pylibmc*, and *libmemcached*
+is no longer needed. If ``CACHES`` uses memcached, set its
+``BACKEND`` to ``'oioioi.base.cache.FaultTolerantPyMemcacheCache'``
+(``FaultTolerantPyLibMCCache`` still works as an alias) and remove
+pylibmc-specific ``OPTIONS`` such as ``binary`` or ``behaviors``; they are now
+passed to pymemcache's ``HashClient``. The cache starts out empty after the
+switch.
+
 OAuth2 tokens of inactive users
 -------------------------------
 
