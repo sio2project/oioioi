@@ -17,6 +17,7 @@ from django.urls import reverse
 
 from oioioi.base.tests import StyledBrowserTestCase
 from oioioi.contests.current_contest import ContestMode
+from oioioi.contests.models import ProblemInstance
 from oioioi.problems.models import (
     OriginInfoValue,
     OriginInfoValueLocalization,
@@ -272,6 +273,14 @@ class TestProblemsetTagSelectionTypeahead(TypeaheadBrowserTestCase):
         )
 
     def test_problem_hint_selection(self):
+        with self.server_lock:
+            # test_problem_search.json omits controller_name and main_problem_instance,
+            # which problem_site_view needs when navigated to.
+            problem = Problem.objects.get(pk=1)
+            problem.controller_name = "oioioi.problems.controllers.ProblemController"
+            problem.main_problem_instance = ProblemInstance.objects.create(problem=problem, short_name=problem.short_name)
+            problem.save()
+
         page = self.open(reverse("problemset_main"))
 
         self.type_query(page, "#problemsite_search", "Zadan")
