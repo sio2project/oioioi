@@ -221,7 +221,7 @@ msgid "Compiler"
 msgstr ""
 
 #: programs/static/common/choose_compiler.js:27
-msgid "Failed to fetch available compilers"
+msgid "Failed to fetch available compilers</font>"
 msgstr ""
 
 #: programs/static/common/clipboard.js:5

@@ -266,8 +266,8 @@ msgid "Compiler"
 msgstr "Kompilator"
 
 #: programs/static/common/choose_compiler.js:27
-msgid "Failed to fetch available compilers"
-msgstr "Nie udało się pobrać dostępnych kompilatorów"
+msgid "Failed to fetch available compilers</font>"
+msgstr "Nie udało się pobrać dostępnych kompilatorów </font>"
 
 #: programs/static/common/clipboard.js:5
 msgid "Copied!"
