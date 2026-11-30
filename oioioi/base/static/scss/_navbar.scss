@@ -41,6 +41,10 @@ $oioioi-navbar-user-changed-background: darken($danger, 20%) !default;
 $oioioi-navbar-brand-max-width: unquote("min(30%, 16rem)") !default;
 $oioioi-navbar-username-max-width: 120px !default;
 
+// The navbar never gets closer to the edge of the screen than this, whatever its first and last
+// item are (used below the `sm` breakpoint; from `sm` the padding is larger).
+$oioioi-navbar-edge-min-padding: 4px !default;
+
 // The smallest width of the contest name slot, when it is not empty.
 $oioioi-navbar-contests-min-width: 3rem !default;
 
@@ -289,11 +293,11 @@ body {
 }
 
 // Below sm
-// * Navbar and item paddings shrink
+// * Navbar padding shrinks to a fixed minimum edge gap, item padding shrinks to 4px
 // * Username/login text and countdown text get hidden (only icon and progress bar)
 @include media-breakpoint-down(sm) {
   .oioioi-navbar {
-    padding: 0;
+    padding: 0 $oioioi-navbar-edge-min-padding;
 
     > a,
     .dropdown > a {
