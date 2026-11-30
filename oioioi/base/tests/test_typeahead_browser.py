@@ -194,18 +194,12 @@ class TestContestHintsTypeahead(TypeaheadBrowserTestCase):
         self.type_query(page, "#filter_input", "", wait_for_hints=False)
         self.assert_dropdown_hidden(page, "#filter_input")
 
-        # Re-type and click a hint.
+        # Re-type and click a hint (navigates directly to the contest filter URL).
         self.type_query(page, "#filter_input", "AA")
         self.wait_for_hints(page, "#filter_input")
-        self.click_hint(page, "#filter_input", "AAAcontest")
-
         expected_url = reverse("filter_contests", kwargs={"filter_value": "AAAcontest"})
-        if urlparse(page.url).path != expected_url:
-            # NOTE: npm's bootstrap-3-typeahead 4.0.2 ignores followLinkOnSelect/itemLink (#488)
-            # and only updates the input value; once #718 is resolved it may navigate directly.
-            self.assertEqual(page.input_value("#filter_input"), "AAAcontest")
-            with page.expect_navigation():
-                page.locator("#filter_form button[type=submit]").click()
+        with page.expect_navigation():
+            self.click_hint(page, "#filter_input", "AAAcontest")
         self.assertEqual(urlparse(page.url).path, expected_url)
         self.assertNoPageErrors()
 
@@ -233,13 +227,9 @@ class TestContestHintsTypeahead(TypeaheadBrowserTestCase):
         self.assertEqual(hints, ["DA contest"])
 
         page.locator("#filter_input").press("ArrowDown")
-        page.locator("#filter_input").press("Enter")
-
         expected_url = reverse("filter_contests", kwargs={"filter_value": "DA contest"})
-        if urlparse(page.url).path != expected_url:
-            self.assertEqual(page.input_value("#filter_input"), "DA contest")
-            with page.expect_navigation():
-                page.locator("#filter_form button[type=submit]").click()
+        with page.expect_navigation():
+            page.locator("#filter_input").press("Enter")
         self.assertEqual(urlparse(page.url).path, expected_url)
         self.assertNoPageErrors()
 
@@ -287,12 +277,10 @@ class TestProblemsetTagSelectionTypeahead(TypeaheadBrowserTestCase):
         hints = self.wait_for_hints(page, "#problemsite_search")
         self.assertIn("Zadanko", hints)
 
-        self.click_hint(page, "#problemsite_search", "Zadanko")
-        # Selecting a problem hint must not create any tag badges.
-        self.assertEqual(self._active_tags(page), [])
         expected_url = reverse("problem_site", kwargs={"site_key": "1"})
-        if urlparse(page.url).path != expected_url:
-            self.assertEqual(page.input_value("#problemsite_search"), "Zadanko")
+        with page.expect_navigation():
+            self.click_hint(page, "#problemsite_search", "Zadanko")
+        self.assertEqual(urlparse(page.url).path, expected_url)
         self.assertNoPageErrors()
 
     def test_algorithm_and_difficulty_tags_deduplication_and_removal(self):
