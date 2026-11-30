@@ -817,7 +817,7 @@ def task_archive_tag_view(request, origin_tag):
             raise Http404
 
     problems = (
-        origin_tag.problems.all()
+        origin_tag.problems.filter(visibility=Problem.VISIBILITY_PUBLIC)
         .select_related("problemsite", "main_problem_instance")
         .prefetch_related("origininfovalue_set__localizations", "origininfovalue_set__category", "names")
     )
