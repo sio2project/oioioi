@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.contrib.admin import AllValuesFieldListFilter, SimpleListFilter, action
 from django.contrib.admin.sites import NotRegistered
 from django.contrib.admin.utils import quote, unquote
+from django.core.exceptions import PermissionDenied
 from django.db.models import Case, Count, Exists, F, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Coalesce
 from django.forms import ModelForm
@@ -14,12 +15,14 @@ from django.forms.models import modelform_factory
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
+from django.utils.decorators import method_decorator
 from django.utils.encoding import force_str
 from django.utils.html import format_html
 from django.utils.http import urlencode
 from django.utils.text import capfirst
 from django.utils.translation import get_language, ngettext_lazy
 from django.utils.translation import gettext_lazy as _
+from django.views.decorators.http import require_POST
 
 from oioioi.base import admin
 from oioioi.base.admin import NO_CATEGORY, delete_selected
@@ -776,14 +779,17 @@ class SubmissionAdmin(admin.ModelAdmin):
         return list_filter
 
     def get_urls(self):
-        urls = [path("rejudge/", self.rejudge_view)]
+        urls = [path("rejudge/", self.admin_site.admin_view(self.rejudge_view))]
         return urls + super().get_urls()
 
+    @method_decorator(require_POST)
     def rejudge_view(self, request):
+        if not self.has_rejudge_permission(request):
+            raise PermissionDenied
         tests = request.POST.getlist("tests", [])
         subs_ids = [int(x) for x in request.POST.getlist("submissions", [])]
         rejudge_type = request.POST["rejudge_type"]
-        submissions = Submission.objects.in_bulk(subs_ids)
+        submissions = self.get_queryset(request).in_bulk(subs_ids)
         all_reports_exist = True
         for sub in submissions.values():
             if not SubmissionReport.objects.filter(submission=sub, status="ACTIVE").exists():
