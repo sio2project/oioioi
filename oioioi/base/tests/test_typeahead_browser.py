@@ -106,7 +106,7 @@ class TypeaheadBrowserTestCase(StyledBrowserTestCase):
         """Clicks the visible dropdown item whose text matches ``text``."""
         menu = self.dropdown_menu(page, input_selector)
         menu.wait_for(state="visible")
-        item = self.dropdown_items(page, input_selector).filter(has_text=text).first
+        item = menu.get_by_text(text, exact=True).first
         item.hover()
         item.click()
         self._debug_screenshot(page, "selected")
