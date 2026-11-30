@@ -1,3 +1,4 @@
+import socket
 import time
 
 from oioioi.base.cache import FaultTolerantPyMemcacheCache
@@ -29,10 +30,11 @@ class TestFaultTolerantPyMemcacheCache(TestCase):
             cache.delete_many(["a"])
 
     def test_unresponsive_server_times_out_quickly(self):
-        # address in TEST-NET-2 range for documentation and examples, shouldn't be reachable
-        cache = FaultTolerantPyMemcacheCache("198.51.100.42:1", {})
+        with socket.create_server(("127.0.0.1", 0)) as sock:
+            port = sock.getsockname()[1]
+            cache = FaultTolerantPyMemcacheCache(f"127.0.0.1:{port}", {})
 
-        start = time.perf_counter()
-        with self.assertLogs("oioioi.base.cache", "WARNING"):
-            self.assertIsNone(cache.get("key"))
-        self.assertLess(time.perf_counter() - start, 1)
+            start = time.perf_counter()
+            with self.assertLogs("oioioi.base.cache", "WARNING"):
+                self.assertIsNone(cache.get("key"))
+            self.assertLess(time.perf_counter() - start, 1)
