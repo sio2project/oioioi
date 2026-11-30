@@ -78,10 +78,7 @@ class TypeaheadBrowserTestCase(StyledBrowserTestCase):
         """Focuses ``input_selector``, enters ``query``, and optionally waits for the hints AJAX response."""
         locator = page.locator(input_selector)
         locator.focus()
-        # Reset to empty first so bootstrap-3-typeahead updates its internal `this.value`
-        # even when a previous selection's `updater` cleared the input to "".
         locator.fill("")
-        locator.dispatch_event("input")
         if wait_for_hints:
             hints_url = locator.get_attribute("data-hints-url")
             with page.expect_response(lambda r: hints_url in r.url and r.status == 200):
