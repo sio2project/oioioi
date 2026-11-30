@@ -17,9 +17,6 @@ importers:
       bootstrap:
         specifier: ^5.3.8
         version: 5.3.8(@popperjs/core@2.11.8)
-      bootstrap-3-typeahead:
-        specifier: ^4.0.2
-        version: 4.0.2
       bootstrap-markdown:
         specifier: ^2.10.0
         version: 2.10.0
@@ -425,10 +422,6 @@ packages:
 
   bluebird@3.7.2:
     resolution: {integrity: sha512-XpNj6GDQzdfW+r2Wnn7xiSAd7TM3jzkxGXBGTtWKuSXv1xUV+azxAm8jdWZN06QTQk+2N2XB9jRDkvbmQmcRtg==}
-
-  bootstrap-3-typeahead@4.0.2:
-    resolution: {integrity: sha512-cy1RiQ8wC1p8mM9D+hqlIZAc3llE8ddrF6lw6AhfhbF1YvqA0OrztZYMfPxPlZp1crEXE53IwyYNxehuAIWvew==}
-    engines: {node: ~0.10.1}
 
   bootstrap-markdown@2.10.0:
     resolution: {integrity: sha512-dh2uKRsa8Fjy+oZNndproaJx0hFmV4SdpU/d/4kH+QggA6iVEiEE7Ga4Fb0BOpnhfagcCRI6eBAgmJtHELh+rg==}
@@ -1958,8 +1951,6 @@ snapshots:
   blob-util@2.0.2: {}
 
   bluebird@3.7.2: {}
-
-  bootstrap-3-typeahead@4.0.2: {}
 
   bootstrap-markdown@2.10.0: {}
 
