@@ -126,7 +126,7 @@ function init_search_selection(id) {
                         // Make sure OriginInfo is after its OriginTag
                         let parent_node = $('#tag-row');
                         if (item.trigger && item.trigger.startsWith('origin')) {
-                            group_node = $('#origintag-group-' + tag);
+                            let group_node = $('#origintag-group-' + tag);
                             if (group_node.length === 0) {
                                 group_node = $(
                                     '<div>',
