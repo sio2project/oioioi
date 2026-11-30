@@ -13,8 +13,8 @@ class FaultTolerantPyMemcacheCache(PyMemcacheCache):
     turns every request touching the cache (including sessions with
     ``cached_db``) into an error 500. Here reads return the default, writes
     are dropped and the caller falls back to the database. ``incr``, ``decr``,
-    ``delete``, and `delete_many` still raise, because callers rely on their
-    result.
+    ``delete``, and ``delete_many`` still raise, because callers rely on their
+    result or side-effects.
     """
 
     DEFAULT_OPTIONS = {
@@ -23,8 +23,9 @@ class FaultTolerantPyMemcacheCache(PyMemcacheCache):
         "timeout": 0.100,
         # Delay before attempt to reconnect to a dead node
         "dead_timeout": 10,
-        # Without this, pymemcache will sometimes swallow errors in HashClient.
-        # Maybe treats all ops between retries as misses?
+        # pymemcache HashClient swallows errors between retries so we have
+        # to disable them to reliably get errors. This means nodes will be
+        # immediately marked as dead after one error.
         "retry_attempts": 0,
     }
 
