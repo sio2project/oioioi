@@ -616,10 +616,10 @@ class TestProblemSiteExampleTests(TestCase, TestStreamingMixin):
     ]
 
     def _list_url(self):
-        return reverse("problem_site_example_tests", kwargs={"site_key": "123"})
+        return reverse("api_problemset_example_tests", kwargs={"problem_site_key": "123"})
 
     def _file_url(self, filename):
-        return reverse("problem_site_example_test_file", kwargs={"site_key": "123", "filename": filename})
+        return reverse("api_problemset_example_test_file", kwargs={"problem_site_key": "123", "filename": filename})
 
     def test_list_returns_example_tests(self):
         # No auth required — same access model as the statement view
@@ -632,7 +632,7 @@ class TestProblemSiteExampleTests(TestCase, TestStreamingMixin):
         self.assertEqual(entry["out_url"], self._file_url("sum0.out"))
 
     def test_list_wrong_site_key_returns_404(self):
-        url = reverse("problem_site_example_tests", kwargs={"site_key": "nonexistent"})
+        url = reverse("api_problemset_example_tests", kwargs={"problem_site_key": "nonexistent"})
         self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_file_input(self):

@@ -22,16 +22,6 @@ problem_site_patterns = [
         views.problem_site_external_attachment_view,
         name="problem_site_external_attachment",
     ),
-    path(
-        "example_tests/",
-        api.problem_site_example_tests_view,
-        name="problem_site_example_tests",
-    ),
-    path(
-        "example_tests/<str:filename>",
-        api.problem_site_example_test_file_view,
-        name="problem_site_example_test_file",
-    ),
 ]
 
 urlpatterns = [
@@ -167,5 +157,15 @@ if settings.USE_API:
             "api/problems/package_reupload/",
             api.PackageReuploadView.as_view(),
             name="api_package_reupload",
+        ),
+        re_path(
+            r"^api/problemset/example_tests/(?P<problem_site_key>[0-9a-zA-Z-_=]+)/$",
+            api.problemset_example_tests,
+            name="api_problemset_example_tests",
+        ),
+        re_path(
+            r"^api/problemset/example_tests/(?P<problem_site_key>[0-9a-zA-Z-_=]+)/(?P<filename>[^/]+)$",
+            api.problemset_example_test_file,
+            name="api_problemset_example_test_file",
         ),
     ]
