@@ -185,6 +185,15 @@ class PackageReuploadView(BasePackageUploadView):
         return data
 
 
+def _statement_example_tests(problem):
+    # Sinolpack also marks "ocen" tests as EXAMPLE, but only the statement
+    # examples are published here.
+    return Test.objects.filter(
+        problem_instance=problem.main_problem_instance,
+        kind="EXAMPLE",
+    ).exclude(name__contains="ocen")
+
+
 problem_site_key_parameter = OpenApiParameter(
     name="problem_site_key",
     type=OpenApiTypes.STR,
@@ -204,10 +213,7 @@ problem_site_key_parameter = OpenApiParameter(
 @api_view(["GET"])
 def problemset_example_tests(request, problem_site_key):
     problem = get_object_or_404(Problem, problemsite__url_key=problem_site_key)
-    tests = Test.objects.filter(
-        problem_instance=problem.main_problem_instance,
-        kind="EXAMPLE",
-    ).order_by("order", "name")
+    tests = _statement_example_tests(problem).order_by("order", "name")
 
     result = []
     for test in tests:
@@ -261,12 +267,7 @@ def problemset_example_test_file(request, problem_site_key, filename):
         raise Http404
     test_name = base[len(short_name) :]
 
-    test = get_object_or_404(
-        Test,
-        problem_instance=problem.main_problem_instance,
-        kind="EXAMPLE",
-        name=test_name,
-    )
+    test = get_object_or_404(_statement_example_tests(problem), name=test_name)
 
     if ext == ".in":
         if not test.input_file:

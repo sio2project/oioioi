@@ -626,7 +626,7 @@ class TestProblemSiteExampleTests(TestCase, TestStreamingMixin):
         response = self.client.get(self._list_url())
         self.assertEqual(response.status_code, 200)
         data = json.loads(response.content)
-        self.assertEqual({e["name"] for e in data}, {"0", "1ocen"})
+        self.assertEqual({e["name"] for e in data}, {"0"})
         entry = next(e for e in data if e["name"] == "0")
         self.assertEqual(entry["in_url"], self._file_url("sum0.in"))
         self.assertEqual(entry["out_url"], self._file_url("sum0.out"))
@@ -649,6 +649,9 @@ class TestProblemSiteExampleTests(TestCase, TestStreamingMixin):
 
     def test_file_wrong_test_name_returns_404(self):
         self.assertEqual(self.client.get(self._file_url("sum99.in")).status_code, 404)
+
+    def test_file_ocen_test_returns_404(self):
+        self.assertEqual(self.client.get(self._file_url("sum1ocen.in")).status_code, 404)
 
     def test_file_wrong_short_name_returns_404(self):
         self.assertEqual(self.client.get(self._file_url("wrong0.in")).status_code, 404)
