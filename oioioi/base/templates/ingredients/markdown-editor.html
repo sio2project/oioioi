@@ -1,20 +1,16 @@
 {% load static %}
 
-<link rel="stylesheet" href="{% static 'bootstrap-markdown/css/bootstrap-markdown.min.css' %}"/>
-<script src="{% static 'marked/marked.min.js' %}"></script>
-<script src="{% static 'bootstrap-markdown/js/bootstrap-markdown.js' %}"></script>
-<script>
-    $.fn.markdown.defaults.parser = marked.parse
-    $.fn.markdown.defaults.iconlibrary = 'fa'
-</script>
+<script src="{% static 'markdown-editor.bundle.js' %}"></script>
 {% comment %}
-    After including markdown add codesnippet to change `<textarea id="editor"></textarea>`
-    into a markdown editor.
+    Loads the Markdown editor. To turn a textarea into an editor, call
+    `initMarkdownEditor(textarea, options)` once the page has loaded (the editor
+    uses `gettext`, which base.html loads at the end of the page). The options
+    are described in markdown-editor.js.
 
     ```
     <script>
-    $(function () {
-        $("#editor").markdown();
+    document.addEventListener('DOMContentLoaded', function () {
+        initMarkdownEditor(document.getElementById('editor'));
     });
     </script>
     ```
