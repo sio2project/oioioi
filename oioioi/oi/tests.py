@@ -794,6 +794,28 @@ class TestOIDataConfirmation(TestCase):
         response = self.client.get(self.contest_url)
         self.assertNotIn("confirm-data", response.get("Location", ""))
 
+    def test_account_deletion_erases_confirmed_finals_data(self):
+        user = User.objects.get(username="test_user2")
+        user.set_password("secret")
+        user.save()
+        participant = Participant.objects.create(contest=self.contest, user=user)
+        self.assertTrue(self.client.login(username="test_user2"))
+        post_data = {
+            "address": "Round Table",
+            "postal_code": "31-337",
+            "city": "Camelot",
+            "birthday_day": "1",
+            "birthday_month": "1",
+            "birthday_year": "1980",
+            "birthplace": "Galles",
+            "t_shirt_size": "M",
+            "school": "1",
+            "class_type": "2LO",
+        }
+        self.client.post(self.confirm_url, post_data)
+        self.client.post(reverse("delete_account"), data={"auth-password": "secret"})
+        self.assertEqual(OIRegistration.objects.get(participant=participant).address, "Account deleted")
+
     def test_no_redirect_when_confirmation_disabled_in_settings(self):
         OIDataConfirmationSettings.objects.filter(contest=self.contest).update(is_enabled=False)
         self.assertTrue(self.client.login(username="test_user"))

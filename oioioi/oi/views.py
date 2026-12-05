@@ -2,6 +2,7 @@ from django.conf import settings
 from django.core.exceptions import SuspiciousOperation
 from django.db import transaction
 from django.db.models import Q
+from django.forms.models import construct_instance
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
@@ -144,6 +145,10 @@ def confirm_data_view(request):
         form = OIDataConfirmationForm(request.POST, instance=reg, participant=participant)
         if form.is_valid():
             with transaction.atomic():
+                Participant.objects.select_for_update().get(pk=participant.pk)
+                locked_reg = OIRegistration.objects.filter(participant=participant).first()
+                if locked_reg is not None:
+                    form.instance = construct_instance(form, locked_reg)
                 instance = form.save(commit=False)
                 instance.participant = participant
                 instance.save()

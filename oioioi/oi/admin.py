@@ -146,7 +146,7 @@ class OIRegistrationParticipantAdmin(ParticipantAdmin):
         "school_city",
         "school_province",
     ]
-    inlines = tuple(ParticipantAdmin.inlines) + (OIRegistrationInline, OIDataConfirmationInline)
+    inlines = tuple(ParticipantAdmin.inlines) + (OIRegistrationInline,)
     readonly_fields = ["user"]
     search_fields = ParticipantAdmin.search_fields + [
         "oi_oiregistration__school__name",
@@ -199,6 +199,7 @@ class OIRegistrationParticipantAdmin(ParticipantAdmin):
 
 class OIFinalOnsiteParticipantAdmin(OnsiteRegistrationParticipantAdmin):
     list_display = OnsiteRegistrationParticipantAdmin.list_display + ["data_confirmed_at"]
+    inlines = tuple(OnsiteRegistrationParticipantAdmin.inlines) + (OIDataConfirmationInline,)
 
     def get_custom_list_select_related(self):
         return super().get_custom_list_select_related() + ["oi_data_confirmation"]
