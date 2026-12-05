@@ -54,7 +54,7 @@ function setFocusToLoginInput(){
             {% else %}
                 <i class="fa-solid fa-user"></i>
             {% endif %}
-            <strong class="username" id="username">{{ user.username }}</strong>
+            <strong class="username" id="username" title="{{ user.username }}">{{ user.username }}</strong>
         </a>
         <div class="dropdown-menu dropdown-menu-end">
             {% generate_menu 'oioioi.base.menu.account_menu_registry' %}
