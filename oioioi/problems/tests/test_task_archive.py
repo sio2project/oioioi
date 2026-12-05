@@ -140,6 +140,18 @@ class TestTaskArchive(TestCase):
             html.count('class="task-archive-score"'),
         )
 
+    def test_task_archive_tag_hides_non_public_problems(self):
+        for visibility in (Problem.VISIBILITY_PRIVATE, Problem.VISIBILITY_FRIENDS):
+            problem = Problem.objects.get(pk=1)
+            problem.visibility = visibility
+            problem.save()
+
+            response = self.client.get(reverse("task_archive_tag", args=("oi",)), follow=True)
+            self.assertEqual(response.status_code, 200)
+            self.assertNotContains(response, "24_s2 1")
+            self.assertNotContains(response, reverse("problem_site", args=(problem.problemsite.url_key,)))
+            self.assertContains(response, "24_s2 2")
+
     def test_task_archive_tag_filter(self):
         def assert_problem_found(filters, found=True):
             url = reverse("task_archive_tag", args=("oi",)) + filters

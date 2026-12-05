@@ -158,4 +158,14 @@ if settings.USE_API:
             api.PackageReuploadView.as_view(),
             name="api_package_reupload",
         ),
+        re_path(
+            r"^api/problemset/example_tests/(?P<problem_site_key>[0-9a-zA-Z-_=]+)/$",
+            api.problemset_example_tests,
+            name="api_problemset_example_tests",
+        ),
+        re_path(
+            r"^api/problemset/example_tests/(?P<problem_site_key>[0-9a-zA-Z-_=]+)/(?P<filename>[^/]+)$",
+            api.problemset_example_test_file,
+            name="api_problemset_example_test_file",
+        ),
     ]
