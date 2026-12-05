@@ -2,7 +2,7 @@ import random
 import re
 import string
 
-from django.contrib.auth.models import User
+from django.apps import apps
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils.translation import get_language
@@ -442,10 +442,11 @@ def get_results_user(options):
         raise CommandError('You must run with "--with-instances" when using "--results-for".')
     if options["branches"] < 1 or (options["branches"] < 2 and options["levels"] < 2):
         raise CommandError('"--results-for" needs at least 2 branches or 2 levels, so that the results are in several groups.')
+    user_model = apps.get_model("auth", "User")
     try:
-        return User.objects.get(username=options["user"])
-    except User.DoesNotExist:
-        raise CommandError(f"User '{options['user']}' does not exist.")
+        return user_model.objects.get(username=options["user"])
+    except user_model.DoesNotExist:
+        raise CommandError(f"User '{options['user']}' does not exist.") from None
 
 
 def populate_mock_results(problems, levels, user):
