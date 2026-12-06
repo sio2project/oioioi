@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils.module_loading import import_string
 from django.utils.translation import gettext_lazy as _
 
+from filetracker.utils import split_name
 from oioioi.base.utils import make_html_link
 from oioioi.contests.handlers import _get_submission_or_skip
 from oioioi.contests.models import ScoreReport, SubmissionReport
@@ -663,7 +664,8 @@ def make_report(env, kind="NORMAL", save_scores=True, **kwargs):
 
 @_skip_on_compilation_error
 def delete_executable(env, **kwargs):
-    if "compiled_file" in env:
+    # The output-only compiler returns the submitted file itself as the executable.
+    if "compiled_file" in env and split_name(env["compiled_file"])[0] != split_name(env.get("source_file", ""))[0]:
         get_client().delete_file(env["compiled_file"])
     return env
 
