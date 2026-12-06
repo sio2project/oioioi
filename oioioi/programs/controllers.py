@@ -121,21 +121,12 @@ def get_signal_from_comment(comment):
 
 
 def report_test_detail_flags(test, allow_test_comments, allow_download_out):
-    """Split the old per-test note under the report into two flags.
-
-    Textual feedback (comment, checker percentage, half time limit) is shown
-    from the test row. A user-output link stays directly in that row, for the
-    same tests that used to list one.
-    """
+    """Determine textual feedback and output actions independently of each other."""
     has_comment = bool(test.comment)
     has_percentage = bool(getattr(test, "result_percentage", None))
     half_time_exceeded = test.was_half_time_limit_exceeded()
     has_textual_feedback = allow_test_comments and (has_comment or has_percentage or half_time_exceeded)
-    has_out_link = bool(
-        allow_download_out
-        and test.test_id
-        and (has_comment or has_percentage or (half_time_exceeded and allow_test_comments) or test.get_status_display() != "OK")
-    )
+    has_out_link = bool(allow_download_out and test.test_id)
     return has_textual_feedback, has_out_link
 
 

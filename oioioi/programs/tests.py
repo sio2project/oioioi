@@ -54,6 +54,7 @@ from oioioi.programs.models import (
     ReportActionsConfig,
     Test,
     TestReport,
+    UserOutGenStatus,
     check_compilers_config,
 )
 from oioioi.programs.problem_instance_utils import get_allowed_languages_dict
@@ -1461,7 +1462,87 @@ class TestUserOutsGenerating(TestCase):
         "test_problem_instance",
         "test_submission",
         "test_another_submission",
+        "test_permissions",
     ]
+
+    def test_generate_action_for_all_verdicts_and_feedback(self):
+        self.assertTrue(self.client.login(username="test_admin"))
+        url = reverse("submission", kwargs={"contest_id": "c", "submission_id": 1})
+        generate_url = reverse("generate_user_output", kwargs={"contest_id": "c", "testreport_id": 3})
+        for status, comment, percentage in (
+            ("OK", "", None),
+            ("OK", "Accepted alternative answer", None),
+            ("OK", "", 50),
+            ("WA", "", None),
+            ("TLE", "", None),
+            ("RE", "", None),
+        ):
+            with self.subTest(status=status, comment=comment, percentage=percentage):
+                TestReport.objects.filter(pk=3).update(
+                    status=status, comment=comment, result_percentage_numerator=percentage, result_percentage_denominator=1 if percentage else None
+                )
+                response = self.client.get(url)
+                self.assertContains(response, f'data-post-url="{generate_url}"', count=1)
+
+    def test_generate_action_permissions(self):
+        url = reverse("submission", kwargs={"contest_id": "c", "submission_id": 1})
+        generate_url = reverse("generate_user_output", kwargs={"contest_id": "c", "testreport_id": 3})
+        problem = ProgramSubmission.objects.get(pk=1).problem_instance.problem
+        for username, enabled, allowed in (("test_admin", False, True), ("test_observer", False, True), ("test_user", False, False), ("test_user", True, True)):
+            with self.subTest(username=username, enabled=enabled):
+                ReportActionsConfig.objects.update_or_create(problem=problem, defaults={"can_user_generate_outs": enabled})
+                self.assertTrue(self.client.login(username=username))
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                if allowed:
+                    self.assertContains(response, f'data-post-url="{generate_url}"', count=1)
+                else:
+                    self.assertNotContains(response, "[generate out]")
+                    self.assertEqual(self.client.post(generate_url).status_code, 403)
+
+        with fake_time(datetime(2012, 7, 29, 11, 11, tzinfo=UTC)):
+            response = self.client.get(url)
+            self.assertNotContains(response, f'data-post-url="{generate_url}"')
+            self.assertEqual(self.client.post(generate_url).status_code, 403)
+
+        other_generate_url = reverse("generate_user_output", kwargs={"contest_id": "c", "testreport_id": 9})
+        Submission.objects.filter(pk=2).update(user=User.objects.get(username="test_user2"))
+        self.assertEqual(self.client.post(other_generate_url).status_code, 403)
+
+    def test_no_actions_for_deleted_test_or_interactive_problem(self):
+        self.assertTrue(self.client.login(username="test_admin"))
+        url = reverse("submission", kwargs={"contest_id": "c", "submission_id": 1})
+        generate_url = reverse("generate_user_output", kwargs={"contest_id": "c", "testreport_id": 3})
+        TestReport.objects.filter(pk=3).update(test=None)
+        response = self.client.get(url)
+        self.assertNotContains(response, f'data-post-url="{generate_url}"')
+
+        problem = ProgramSubmission.objects.get(pk=1).problem_instance.problem
+        problem.controller_name = "oioioi.interactive.controllers.InteractiveProblemController"
+        problem.save()
+        response = self.client.get(url)
+        self.assertNotContains(response, "[generate out]")
+        self.assertNotContains(response, "Generate all")
+        self.assertNotContains(response, "usr-out")
+
+    def test_admin_generated_output_visibility(self):
+        test = TestReport.objects.get(pk=3)
+        test.output_file.save("user.out", ContentFile(b"3\n"))
+        UserOutGenStatus.objects.create(testreport=test, status="OK", visible_for_user=False)
+        ReportActionsConfig.objects.create(problem=test.submission_report.submission.problem_instance.problem, can_user_generate_outs=True)
+        url = reverse("submission", kwargs={"contest_id": "c", "submission_id": 1})
+        download_url = reverse("download_user_output", kwargs={"contest_id": "c", "testreport_id": test.pk})
+        generate_url = reverse("generate_user_output", kwargs={"contest_id": "c", "testreport_id": test.pk})
+        self.assertTrue(self.client.login(username="test_admin"))
+        self.assertContains(self.client.get(url), f'href="{download_url}"', count=1)
+        self.assertTrue(self.client.login(username="test_user"))
+        response = self.client.get(url)
+        self.assertNotContains(response, f'href="{download_url}"')
+        self.assertContains(response, f'data-post-url="{generate_url}"', count=1)
+        self.assertEqual(self.client.get(download_url).status_code, 404)
+        self.assertEqual(self.client.post(generate_url).status_code, 302)
+        self.assertContains(self.client.get(url), f'href="{download_url}"', count=1)
+        self.assertEqual(self.client.get(download_url).status_code, 200)
 
     def test_report_after_generate(self):
         self.assertTrue(self.client.login(username="test_admin"))
@@ -1474,7 +1555,7 @@ class TestUserOutsGenerating(TestCase):
         # test generate out href visibility
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "[generate out]", count=2)
+        self.assertContains(response, "[generate out]", count=6)
         self.assertContains(response, "Generate all", count=4)
 
         # test download out href visibility
@@ -1483,7 +1564,7 @@ class TestUserOutsGenerating(TestCase):
         testreport.output_file = get_test_filename("sum-various-results.cpp")
         testreport.save()
         response = self.client.get(url)
-        self.assertContains(response, "[generate out]", count=1)
+        self.assertContains(response, "[generate out]", count=5)
         self.assertNotContains(response, "[download out]")
         self.assertContains(response, "usr-out", count=1)
 
@@ -1501,7 +1582,7 @@ class TestUserOutsGenerating(TestCase):
         self.assertEqual(filtered, [2, 6, 5])
         # now all of that three are processing
         response = self.client.get(url)
-        self.assertContains(response, "[processing]", count=1)
+        self.assertContains(response, "[processing]", count=3)
         filtered = _testreports_to_generate_outs(request, testreports)
         self.assertEqual(filtered, [])
 
@@ -1518,7 +1599,7 @@ class TestUserOutsGenerating(TestCase):
         self.assertEqual(response.status_code, 200)
         # Note that 3 test are processing (by admin), what user does not see
         self.assertNotContains(response, "Processing")
-        self.assertContains(response, "[generate out]", count=1)
+        self.assertContains(response, "[generate out]", count=5)
         # one test has assigned output (e.g. generated by system)
         self.assertNotContains(response, "[download out]")
         self.assertContains(response, "usr-out", count=1)
@@ -1528,7 +1609,7 @@ class TestUserOutsGenerating(TestCase):
         gen_url = reverse("generate_user_output", kwargs={"testreport_id": 5})
         response = self.client.post(gen_url, follow=True)
         self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, "[generate out]")
+        self.assertContains(response, "[generate out]", count=4)
         self.assertContains(response, "[processing]", count=1)
 
     @needs_linux
@@ -1537,8 +1618,9 @@ class TestUserOutsGenerating(TestCase):
         self.client.get("/c/c/")  # 'c' becomes the current contest
 
         submission = ProgramSubmission.objects.get(pk=1)
-        gen_url = reverse("generate_user_output", kwargs={"testreport_id": 5})
-        down_one_url = reverse("download_user_output", kwargs={"testreport_id": 5})
+        # Test 3 is OK without feedback and must support individual generation.
+        gen_url = reverse("generate_user_output", kwargs={"testreport_id": 3})
+        down_one_url = reverse("download_user_output", kwargs={"testreport_id": 3})
         down_all_url = reverse("download_user_output", kwargs={"submission_report_id": 2})
 
         # post required for generate
