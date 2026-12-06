@@ -79,6 +79,9 @@ class TestReportFeedback(StyledBrowserTestCase):
     def test_user_output_actions_show_on_hover_but_processing_stays_visible(self):
         from playwright.sync_api import expect
 
+        # A successful test without feedback must offer the same output lifecycle.
+        with self.server_lock:
+            TestReport.objects.filter(pk=57).update(status="OK", comment="", result_percentage_numerator=None, result_percentage_denominator=None, time_used=0)
         download_url = reverse("download_user_output", kwargs={"contest_id": "oi", "testreport_id": 57})
         for status, label in ((None, "[generate out]"), ("OK", "usr-out"), ("?", "[processing]")):
             with self.subTest(status=status):
@@ -89,12 +92,17 @@ class TestReportFeedback(StyledBrowserTestCase):
                 self.page.reload()
                 self.page.mouse.move(0, 0)
                 report = self.page.locator(".submission-report").first
-                cell = report.locator(".test-actions-toggler").filter(has=self.page.locator('[data-feedback-target$="-57"]'))
+                cell = report.locator(".test-actions-toggler").filter(has_text="1a")
+                expect(cell.locator(".test-feedback-toggle")).to_have_count(0)
                 action = cell.locator(".test-out-link")
                 if status == "OK":
-                    expect(action).to_have_count(0)
-                    action = cell.locator(f'a[href="{download_url}"]')
-                    expect(action).to_have_count(1)
+                    expect(cell.locator(f'a[href="{download_url}"]')).to_have_count(1)
+                elif status is None:
+                    generate_url = reverse("generate_user_output", kwargs={"contest_id": "oi", "testreport_id": 57})
+                    expect(action.locator("a")).to_have_attribute("data-post-url", generate_url)
+                else:
+                    expect(action.locator("a")).to_have_count(0)
+                expect(action).to_have_count(1)
                 expect(action).to_have_text(label)
                 if status == "?":
                     expect(action).to_be_visible()
@@ -109,17 +117,6 @@ class TestReportFeedback(StyledBrowserTestCase):
                     expect(action).to_be_visible()
                 else:
                     expect(action).not_to_be_visible()
-
-        # An OK test without feedback still needs its existing usr-out link.
-        with self.server_lock:
-            TestReport.objects.filter(pk=57).update(
-                status="OK", comment="", result_percentage_numerator=None, result_percentage_denominator=None, time_used=0, output_file="generated.out"
-            )
-            UserOutGenStatus.objects.filter(testreport_id=57).update(status="OK")
-        self.page.reload()
-        download = report.locator(f'a[href="{download_url}"]')
-        expect(download).to_have_count(1)
-        expect(download).to_have_text("usr-out")
 
     def test_scores_stay_on_one_line_with_long_feedback(self):
         from playwright.sync_api import expect
