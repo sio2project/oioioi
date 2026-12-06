@@ -1,8 +1,8 @@
 x-common-envs: &common-envs
- FILETRACKER_URL: 'http://s3dedup:9999/ft'
- DATABASE_HOST: 'db'
- DATABASE_PORT: '5432'
- OIOIOI_TIMEZONE: '${OIOIOI_TIMEZONE:-Europe/Warsaw}'
+  FILETRACKER_URL: 'http://s3dedup:9999/ft'
+  DATABASE_HOST: 'db'
+  DATABASE_PORT: '5432'
+  OIOIOI_TIMEZONE: '${OIOIOI_TIMEZONE:-Europe/Warsaw}'
 
 services:
   db:
@@ -15,7 +15,7 @@ services:
       - postgress-data-dev:/var/lib/postgresql/data
     stop_grace_period: 1m
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -h localhost -U oioioi -d oioioi" ]
+      test: ["CMD-SHELL", "pg_isready -h localhost -U oioioi -d oioioi"]
       interval: 30s
       timeout: 3s
       retries: 5
@@ -41,17 +41,17 @@ services:
       FILETRACKER_SERVER_ENABLED: 'False'
       <<: *common-envs
     ports:
-    # web server
+      # Web server
       - "8000:8000"
-    # notifications server
-    # - "7887:7887"
+      # Notifications server
+      # - "7887:7887"
     volumes:
       - .:/sio2/oioioi
-      # use docker's node_modules and dist_webpack instead of the host ones
+      # Use Docker's node_modules and dist_webpack instead of the host ones
       - node_modules-dev:/sio2/oioioi/node_modules
       - dist_webpack-dev:/sio2/oioioi/dist_webpack
       - filetracker-data-dev:/sio2/deployment/media
-#      - ./deployment:/sio2/deployment
+      # - ./deployment:/sio2/deployment
     stop_grace_period: 3m
     # Healthy once oioioi_init.sh has built assets and applied migrations.
     healthcheck:
@@ -63,11 +63,11 @@ services:
       start_interval: 5s
     depends_on:
       broker:
-          condition: service_healthy
+        condition: service_healthy
       s3dedup:
-          condition: service_healthy
+        condition: service_healthy
       db:
-          condition: service_healthy
+        condition: service_healthy
   worker:
     image: sio2project/oioioi-dev
     command: ["/sio2/oioioi/worker_init.sh"]
@@ -88,7 +88,7 @@ services:
       RABBITMQ_DEFAULT_PASS: oioioi
     stop_grace_period: 1m
     healthcheck:
-      test: [ "CMD-SHELL", "rabbitmq-diagnostics -q check_port_connectivity" ]
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q check_port_connectivity"]
       interval: 30s
       timeout: 5s
       retries: 5

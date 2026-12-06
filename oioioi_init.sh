@@ -1,12 +1,11 @@
 #!/bin/bash
+
 set -e
 set -o pipefail
 set -x
 
-# Marker checked by the docker-compose healthcheck; removed so a restarted container is not reported healthy too early.
-INIT_DONE_MARKER=/tmp/oioioi_init_done
 SUPERVISOR_CONF=/tmp/supervisord.conf
-rm -f "$INIT_DONE_MARKER" "$SUPERVISOR_CONF"
+rm -f "$SUPERVISOR_CONF"
 
 if [ "$1" == "--dev" ]; then
     echo "Checking frontend dependencies..."
@@ -35,13 +34,18 @@ if [ "$1" == "--dev" ]; then
                 uploaded=1
                 break
             fi
-            echo "Sandbox upload attempt $attempt failed, retrying in 10s..." >&2
-            sleep 10
+
+            if [ "$attempt" -lt 3 ]; then
+                echo "Sandbox upload attempt $attempt failed, retrying in 10s..." >&2
+                sleep 10
+            fi
         done
+
         if [ -z "$uploaded" ]; then
             echo "Failed to upload sandboxes to filetracker" >&2
             exit 1
         fi
+
         touch "$SANDBOX_MARKER"
     else
         echo "Sandboxes already uploaded, skipping..."
@@ -49,7 +53,6 @@ if [ "$1" == "--dev" ]; then
 fi
 
 echo "Init Finished"
-touch "$INIT_DONE_MARKER"
 
 if ! (umask 077 && ./manage.py supervisor getconfig > "$SUPERVISOR_CONF"); then
     echo "Failed to generate Supervisor configuration" >&2

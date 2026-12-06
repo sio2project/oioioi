@@ -1,10 +1,14 @@
 #!/bin/bash
+
 set -uo pipefail
 
-[ -f /tmp/oioioi_init_done ] || exit 1
+SUPERVISOR_CONF=/tmp/supervisord.conf
 
-status=$(/sio2/.venv/bin/supervisorctl -c /tmp/supervisord.conf status 2>&1)
+[ -f "$SUPERVISOR_CONF" ] || exit 1
+
+status=$(/sio2/.venv/bin/supervisorctl -c "$SUPERVISOR_CONF" status 2>&1)
 echo "$status"
-# Healthy only when every program is RUNNING. STARTING/BACKOFF/FATAL/EXITED fail,
-# and so does an unreachable supervisord: its error line has no RUNNING column.
+
+# Healthy only when every program is RUNNING.
+# STARTING/BACKOFF/FATAL/EXITED fail, as does an unreachable supervisord.
 [ -n "$status" ] && ! awk '$2 != "RUNNING" { bad = 1 } END { exit !bad }' <<< "$status"
