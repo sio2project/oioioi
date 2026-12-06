@@ -27,21 +27,15 @@ def pytest_configure(config):
 
 def pytest_collection_modifyitems(config, items):
     skip_slow = not config.getoption("--runslow", False)
-    require_latex = config.getoption("--require-latex", False)
-
-    has_pdflatex = shutil.which("pdflatex") is not None
+    skip_latex = shutil.which("pdflatex") is None and not config.getoption("--require-latex", False)
 
     slow_marker = pytest.mark.skip(reason="need --runslow option to run")
-
-    latex_marker = latex_marker = pytest.mark.skip(reason="pdflatex is not installed")
-    if require_latex:  # if flag --require-latex exists
-        latex_marker = pytest.mark.xfail(run=False, strict=True, reason="pdflatex required but not found")
+    latex_marker = pytest.mark.skip(reason="pdflatex is not installed")
 
     for item in items:
         if skip_slow and "slow" in item.keywords:
             item.add_marker(slow_marker)
-
-        if not has_pdflatex and "needs_latex" in item.keywords:
+        if skip_latex and "needs_latex" in item.keywords:
             item.add_marker(latex_marker)
 
 
