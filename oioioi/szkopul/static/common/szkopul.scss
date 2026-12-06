@@ -129,10 +129,12 @@
   }
 }
 
-// Navbar (#823): the base layout is in oioioi/base/static/scss/_navbar.scss. Szkopul has four site
-// links instead of three, so they collapse into the menu button below 1200px (xl) instead of 992px
-// (lg). The selector starts with header.oioioi-navbar: forum.scss and rankings.scss re-import
-// scss/navbar, so the base navbar rules are emitted again after this file.
+// Szkopul has four site links instead of base three,
+// so they collapse into the menu button earlier - below 1200px (xl) instead of 992px (lg).
+
+// The `header` prefix in the selector is necessary: it makes this rule more specific than the base one,
+// so it won't be overwritten by the base rule even though forum.scss and rankings.scss re-import scss/navbar
+// and emit the base navbar rules again after this file.
 header.oioioi-navbar {
   @include media-breakpoint-only(lg) {
     > .oioioi-navbar__menu-uncollapsed {

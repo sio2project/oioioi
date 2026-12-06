@@ -1,18 +1,13 @@
 @import "utility";
 
-// Navbar layout.
-//
+// Navbar layout:
 // The navbar is a single flex row. Its direct children are of two kinds:
+// 1. Fixed-size items (`> * { flex: none }`): brand, menu, site links, `__extra` groups, language picker, user menu.
+//    Their width may change in steps at Bootstrap breakpoints and they may have max-length limits, but they never shrink.
+// 2. Dynamically shrinking items: contest name (`__contests`), countdown, `__flex` spacers (shrinking fastest).
+//    They take exactly the remaining space.
 //
-// * Fixed-size items (`> * { flex: none }`): the brand, the menu button, the site links, the
-//   `__extra` groups, the language picker and the user menu. They never shrink; their width only
-//   changes in steps, at Bootstrap breakpoints (see the media queries at the end of this file) and
-//   with the text length limits below. Together they always take up much less than the navbar has.
-// * Dynamically shrinking items: the contest name (`__contests`), the countdown and the two
-//   `__flex` spacers around it. They take exactly the remaining space; the spacers (preferred
-//   width 60px) give way first, the countdown and the contest name down to their minimum.
-//
-// Do not put `overflow: hidden` on the navbar or on `__contests`: it would clip the dropdowns.
+// * Do not put `overflow: hidden` on the navbar or on `__contests`: it would clip the dropdowns.
 // Text is truncated with an ellipsis only on the inner text elements.
 
 $oioioi-navbar-background: #222 !default;
