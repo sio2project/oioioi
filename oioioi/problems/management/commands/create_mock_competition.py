@@ -418,9 +418,9 @@ def create_mock_problem(with_instances):
     # The short name will be the first word in lower case
     short_name = words[0].lower()
     if with_instances:
-        p = Problem.create(short_name=short_name, controller_name="oioioi.problems.controllers.ProblemController")
+        p = Problem.create(short_name=short_name, controller_name="oioioi.problems.controllers.ProblemController", visibility=Problem.VISIBILITY_PUBLIC)
     else:
-        p = Problem(short_name=short_name)
+        p = Problem(short_name=short_name, visibility=Problem.VISIBILITY_PUBLIC)
 
     name = ProblemName(problem=p, language=get_language(), name=problem_name)
 
