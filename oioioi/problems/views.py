@@ -811,7 +811,15 @@ def task_archive_tag_view(request, origin_tag):
         .select_related("problemsite", "main_problem_instance")
         .prefetch_related("origininfovalue_set__localizations", "origininfovalue_set__category", "names")
     )
-    problems = _filter_problems_prefetched(problems, request.GET)
+    # Selecting every value of a category is the same as not filtering by it,
+    # so problems without any value in that category are not dropped.
+    filters = request.GET.copy()
+    for category in categories:
+        if category.name in filters:
+            all_values = {value.value for value in category.values.all()}
+            if all_values <= set(filters.getlist(category.name)):
+                del filters[category.name]
+    problems = _filter_problems_prefetched(problems, filters)
 
     # We want to achieve something like Django's regroup, but with dynamic keys:
 

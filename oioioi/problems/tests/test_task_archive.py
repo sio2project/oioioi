@@ -166,6 +166,21 @@ class TestTaskArchive(TestCase):
         clear_link = soup.find("a", href=url)
         self.assertIsNotNone(clear_link)
 
+    def test_task_archive_tag_filter_all_values_selected(self):
+        # Pressing "Apply filters" on ?edition=xxiv submits every value of the
+        # other categories. That must not drop problems with no stage or day.
+        url = reverse("task_archive_tag", args=("oi",))
+        filtered = self.client.get(url + "?edition=xxiv", follow=True)
+        applied = self.client.get(
+            url + "?edition=xxiv&stage=s2&stage=s3&day=d1&day=d2",
+            follow=True,
+        )
+        self.assertEqual(applied.status_code, 200)
+        for name in ("24_s2 1", "24_s2 2", "24_s3_d1", "24_s3_d2"):
+            self.assertContains(filtered, name)
+            self.assertContains(applied, name)
+        self.assertNotContains(applied, "25_s3_d2")
+
     def test_task_archive_tag_filter_no_meta_on_problem(self):
         url = reverse("task_archive_tag", args=("oi",)) + "?day=d2"
         response = self.client.get(url, follow=True)

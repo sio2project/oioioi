@@ -42,6 +42,46 @@ $(document).ready(function() {
              .prop("readonly", this.checked);
     });
 
+    // A category with all of its options selected does not filter anything,
+    // so leave it out of the submitted query. Otherwise problems without a
+    // value in that category would be excluded.
+    function fullySelectedCategories() {
+        return checkbox_menu.filter(function() {
+            const boxes = $(this).find("input[type='checkbox']");
+            return boxes.length > 0 && boxes.not(":checked").length === 0;
+        }).find("input[type='checkbox']").first().map(function() {
+            return this.name;
+        }).get();
+    }
+
+    const filters_form = document.getElementById("task-archive-filters");
+    if (filters_form) {
+        filters_form.addEventListener("formdata", function(e) {
+            fullySelectedCategories().forEach(function(category) {
+                e.formData.delete(category);
+            });
+        });
+    }
+
+    const search_form = document.getElementById("problemset-search");
+    if (search_form) {
+        search_form.addEventListener("formdata", function(e) {
+            const skipped = new Set();
+            fullySelectedCategories().forEach(function(category) {
+                $("#" + category + "-filters input[type='checkbox']").each(function() {
+                    skipped.add(origintag + "_" + this.value);
+                });
+            });
+            const origins = e.formData.getAll("origin");
+            e.formData.delete("origin");
+            origins.forEach(function(origin) {
+                if (!skipped.has(origin)) {
+                    e.formData.append("origin", origin);
+                }
+            });
+        });
+    }
+
     // Disable bootstrap collapse transition as it is glitched with filter buttons
     $.fn.collapse.Constructor.TRANSITION_DURATION = 0;
 });
