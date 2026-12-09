@@ -267,3 +267,23 @@ about grouping, scoring etc. Currently we expect it to be in format:
 Test name will be shown to users. All tests with the same, non-empty group name
 will be grouped together. All tests in group shall have the same max score.
 Example tests are expected to be in the group ``0``.
+
+Anonymizing a copy of the database
+----------------------------------
+
+``./manage.py anonymize`` replaces personal data in place, in the database
+the instance is configured to use. It is meant for a restored copy of a
+production database, e.g. on a staging instance; files in filetracker are not
+touched. It runs only with ``ANONYMIZATION_ALLOWED = True`` in settings and
+asks to type the database name unless ``--yes`` is given. ``--keep-user``
+leaves chosen accounts as they are, so that an admin can still log in.
+
+Each app describes its personal data in its ``anonymization.py`` module.
+A field which may hold personal data (by its type or name) must have a rule,
+even if the rule is ``KEEP``: the command refuses to run otherwise, and
+``oioioi/base/tests/test_anonymization.py`` fails. ``--check`` runs the same
+check for a deployment, including its own apps, and ``--list-rules`` prints
+every decision.
+
+.. automodule:: oioioi.base.anonymization
+    :members: register, unregister, Const, Pseudonym, Expression, unclassified_fields
