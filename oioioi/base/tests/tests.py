@@ -89,6 +89,26 @@ class TestMigrations(TestCase):
         call_command("makemigrations", "--check")
 
 
+class TestHealthCheck(TestCase):
+    def test_ok(self):
+        response = self.client.get("/healthz/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"ok\n")
+
+    def test_ignores_allowed_hosts(self):
+        response = self.client.get("/healthz/", HTTP_HOST="10.0.0.1:8000")
+        self.assertEqual(response.status_code, 200)
+
+    def test_no_session(self):
+        self.client.get("/healthz/")
+        self.assertNotIn(settings.SESSION_COOKIE_NAME, self.client.cookies)
+
+    @override_settings(HEALTH_CHECK_PATH=None)
+    def test_disabled(self):
+        response = self.client.get("/healthz/")
+        self.assertEqual(response.status_code, 404)
+
+
 class TestPermsTemplateTags(TestCase):
     fixtures = ("test_users",)
 

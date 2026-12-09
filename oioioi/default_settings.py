@@ -226,6 +226,7 @@ TEMPLATES = [
 ]
 
 MIDDLEWARE = (
+    'oioioi.base.middleware.HealthCheckMiddleware',
     'debug_toolbar.middleware.DebugToolbarMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'oioioi.base.middleware.TimestampingMiddleware',
