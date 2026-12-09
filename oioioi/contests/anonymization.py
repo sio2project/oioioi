@@ -2,7 +2,7 @@
 
 import json
 
-from oioioi.base.anonymization import KEEP, TEXT, Const, Pseudonym, register
+from oioioi.base.anonymization import KEEP, Const, Pseudonym, register
 
 register(
     "contests.Contest",
@@ -16,8 +16,8 @@ register(
 register("contests.ContestAttachment", {"description": KEEP, "content": KEEP})
 register("contests.Round", {"name": KEEP})
 register("contests.ProblemInstance", {"short_name": KEEP})
-# Comments written by admins about a submission.
-register("contests.Submission", {"comment": TEXT})
+# Set by the system (e.g. for user output generation), not typed by people.
+register("contests.Submission", {"comment": KEEP})
 register("contests.ScoreReport", {"comment": KEEP})
 # The environ of a failed evaluation; keep the keys the report view expects.
 register(
