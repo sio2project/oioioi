@@ -535,6 +535,7 @@ ZEUS_INSTANCES = {
 # RANKING_COOLDOWN_FACTOR = 2  # seconds
 # RANKING_MIN_COOLDOWN = 5  # seconds
 # RANKING_MAX_COOLDOWN = 100  # seconds
+# RANKING_RECALC_TIMEOUT = 3600  # seconds; after that another rankingsd may take over the recalculation.
 
 # Notifications configuration (client)
 # This one is for JavaScript WebSocket client.

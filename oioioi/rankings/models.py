@@ -4,6 +4,7 @@ from datetime import timedelta  # pylint: disable=E0611
 
 from django.conf import settings
 from django.db import models, transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -12,7 +13,9 @@ from oioioi.contests.models import Contest
 
 
 class RankingRecalc(models.Model):
-    pass
+    # Lets choose_for_recalculation take over a recalculation whose rankingsd
+    # died before saving the results (see RANKING_RECALC_TIMEOUT).
+    started_at = models.DateTimeField(default=timezone.now)
 
 
 class Ranking(models.Model):
@@ -106,7 +109,14 @@ class Ranking(models.Model):
     @classmethod
     def invalidate_queryset(cls, qs):
         """Marks queryset of rankings as invalid"""
-        qs.all().update(needs_recalculation=True, invalidation_date=timezone.now())
+        # Lock the rows in primary key order before updating them. A bare
+        # multi-row UPDATE locks rows in whatever order the query plan
+        # visits them, so two concurrent invalidations of overlapping sets
+        # (e.g. evalmgr and a request) could deadlock each other.
+        with transaction.atomic():
+            ids = list(qs.order_by("pk").select_for_update().values_list("pk", flat=True))
+            if ids:
+                cls.objects.filter(pk__in=ids).update(needs_recalculation=True, invalidation_date=timezone.now())
 
     @classmethod
     def invalidate_contest(cls, contest):
@@ -141,18 +151,27 @@ def clamp(minimum, x, maximum):
 @transaction.atomic
 def choose_for_recalculation():
     now = timezone.now()
+    stale_recalcs = RankingRecalc.objects.filter(started_at__lt=now - timedelta(seconds=settings.RANKING_RECALC_TIMEOUT))
     r = (
         Ranking.objects.filter(
-            needs_recalculation=True,
-            cooldown_date__lt=now,
-            recalc_in_progress=None,
+            Q(needs_recalculation=True, cooldown_date__lt=now, recalc_in_progress=None) | Q(recalc_in_progress__in=stale_recalcs),
         )
         .order_by("last_recalculation_date")
-        .select_for_update()
+        # Skip rankings locked by another rankingsd or by an invalidation in
+        # progress instead of waiting for them. Waiting made concurrent
+        # rankingsd processes deadlock with each other and with evalmgr.
+        .select_for_update(skip_locked=True)
         .first()
     )
     if r is None:
         return None
+    if r.recalc_in_progress_id is not None:
+        # The previous recalculation timed out, probably because its rankingsd
+        # died. If it ever finishes, save_recalc_results won't find the
+        # ranking and will drop its results.
+        logger = logging.getLogger(__name__ + ".recalculation")
+        logger.warning("Recalculation of ranking %s (%s) timed out, restarting it", r.key, r.contest_id)
+        RankingRecalc.objects.filter(id=r.recalc_in_progress_id).delete()
     cooldown_duration = clamp(
         timedelta(seconds=settings.RANKING_MIN_COOLDOWN),
         r.last_recalculation_duration * settings.RANKING_COOLDOWN_FACTOR,
@@ -160,7 +179,7 @@ def choose_for_recalculation():
     )
     r.cooldown_date = now + cooldown_duration
     r.needs_recalculation = False
-    recalc = RankingRecalc()
+    recalc = RankingRecalc(started_at=now)
     recalc.save()
     r.recalc_in_progress = recalc
     r.save()
