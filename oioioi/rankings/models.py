@@ -1,6 +1,7 @@
 import logging
 import pickle
 from datetime import timedelta  # pylint: disable=E0611
+from functools import partial
 
 from django.conf import settings
 from django.db import models, transaction
@@ -108,11 +109,25 @@ class Ranking(models.Model):
 
     @classmethod
     def invalidate_queryset(cls, qs):
-        """Marks queryset of rankings as invalid"""
+        """Marks queryset of rankings as invalid.
+
+        Inside a transaction, the rankings are invalidated after it commits.
+        """
+        # A transaction that invalidated several querysets one after another
+        # kept the rows of the earlier ones locked while waiting for the later
+        # ones, which could deadlock with other invalidations even though each
+        # of them locks rows in the same order. After the commit, every
+        # invalidation runs in its own short transaction. It also doesn't mark
+        # the rankings invalid before rankingsd can see the changes.
+        transaction.on_commit(partial(cls._invalidate_now, qs.all()))
+
+    @classmethod
+    def _invalidate_now(cls, qs):
         # Lock the rows in primary key order before updating them. A bare
         # multi-row UPDATE locks rows in whatever order the query plan
-        # visits them, so two concurrent invalidations of overlapping sets
-        # (e.g. evalmgr and a request) could deadlock each other.
+        # visits them (e.g. index order for invalidate_pi, physical order
+        # for invalidate_contest), so two concurrent invalidations of
+        # overlapping sets could deadlock each other.
         with transaction.atomic():
             ids = list(qs.order_by("pk").select_for_update().values_list("pk", flat=True))
             if ids:

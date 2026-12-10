@@ -4,7 +4,6 @@ from operator import itemgetter  # pylint: disable=E0611
 import unicodecsv
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser, User
-from django.db import transaction
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.template.loader import render_to_string
 from django.test import RequestFactory
@@ -433,11 +432,8 @@ def update_rankings_with_user_callback(sender, user, **kwargs):
         .values_list("problem_instance__contest_id", flat=True)
         .distinct()
     )
-    if not contest_ids:
-        return
-    # Invalidate after the commit, so that the rankings of all the user's
-    # contests aren't kept locked until the end of the request.
-    transaction.on_commit(lambda: Ranking.invalidate_queryset(Ranking.objects.filter(contest_id__in=contest_ids)))
+    if contest_ids:
+        Ranking.invalidate_queryset(Ranking.objects.filter(contest_id__in=contest_ids))
 
 
 PreferencesSaved.connect(update_rankings_with_user_callback)

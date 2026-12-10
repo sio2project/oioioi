@@ -208,7 +208,8 @@ class TestPARanking(TestCase):
 
         def test_pi_invalidation(pi, invalid_mask):
             uninvalidate()
-            rc.invalidate_pi(pi)
+            with self.captureOnCommitCallbacks(execute=True):
+                rc.invalidate_pi(pi)
             i = 0
             for r in rankings:
                 r.refresh_from_db()

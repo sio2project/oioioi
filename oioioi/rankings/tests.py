@@ -291,7 +291,8 @@ class TestRankingViews(TestCase):
             self.assertTrue(ranking3.is_up_to_date())
             recalc = choose_for_recalculation()
             self.assertIsNone(recalc)
-            self.client.post(url, key="key")
+            with self.captureOnCommitCallbacks(execute=True):
+                self.client.post(url, key="key")
             ranking.refresh_from_db()
             ranking2.refresh_from_db()
             ranking3.refresh_from_db()
@@ -319,7 +320,8 @@ class TestRankingViews(TestCase):
             self.assertTrue(ranking3.is_up_to_date())
             recalc = choose_for_recalculation()
             self.assertIsNone(recalc)
-            self.client.post(url, key="key")
+            with self.captureOnCommitCallbacks(execute=True):
+                self.client.post(url, key="key")
             ranking.refresh_from_db()
             ranking2.refresh_from_db()
             ranking3.refresh_from_db()
@@ -390,7 +392,8 @@ class TestRecalc(TestCase):
         self.assertTrue(ranking.is_up_to_date())
         recalc = choose_for_recalculation()
         self.assertIsNone(recalc)
-        Ranking.invalidate_contest(contest)
+        with self.captureOnCommitCallbacks(execute=True):
+            Ranking.invalidate_contest(contest)
         ranking.refresh_from_db()
         self.assertFalse(ranking.is_up_to_date())
         recalc = choose_for_recalculation()
@@ -414,7 +417,8 @@ class TestRecalc(TestCase):
         self.assertTrue(r1_ranking.is_up_to_date())
         self.assertTrue(r2_ranking.is_up_to_date())
 
-        rc.invalidate_pi(pi)
+        with self.captureOnCommitCallbacks(execute=True):
+            rc.invalidate_pi(pi)
         contest_ranking.refresh_from_db()
         r1_ranking.refresh_from_db()
         r2_ranking.refresh_from_db()
@@ -423,7 +427,8 @@ class TestRecalc(TestCase):
         self.assertTrue(r2_ranking.is_up_to_date())
 
         pi.round = None
-        rc.invalidate_pi(pi)
+        with self.captureOnCommitCallbacks(execute=True):
+            rc.invalidate_pi(pi)
         r2_ranking.refresh_from_db()
         self.assertTrue(r2_ranking.is_up_to_date())
 
@@ -484,7 +489,8 @@ class TestRecalc(TestCase):
         with fake_timezone_now(start):
             recalc = choose_for_recalculation()
         self.assertIsNotNone(recalc)
-        Ranking.invalidate_contest(contest)
+        with self.captureOnCommitCallbacks(execute=True):
+            Ranking.invalidate_contest(contest)
         # Invalidated during the recalculation. After the cooldown, but before
         # RANKING_RECALC_TIMEOUT, the recalculation in progress prevents
         # choosing it again.
@@ -618,7 +624,8 @@ class TestRankingsdFrontend(TestCase):
         # Invalidate ranking
         pi = ProblemInstance.objects.get(pk=1)
         user = User.objects.get(username="test_user")
-        contest.controller.update_user_results(user, pi)
+        with self.captureOnCommitCallbacks(execute=True):
+            contest.controller.update_user_results(user, pi)
 
         # Make sure we're telling people that the ranking is outdated
         response = self.client.get(ranking_url)
