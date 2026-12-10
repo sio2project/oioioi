@@ -6,6 +6,31 @@ function getAllPiIds() {
 }
 
 /**
+ * Guesses the problem instance from the solution's file name, e.g. "abc.cpp"
+ * gives the problem with short name "abc". Returns null when no problem or
+ * more than one problem matches.
+ * Keep in sync with parse_problem in
+ * ProgrammingProblemController.adjust_submission_form, which does the same
+ * for files dropped on the page.
+ */
+function guessProblemInstanceId(filename) {
+    const parts = filename.split('.');
+    if (parts.length !== 2)
+        return null;
+    const problem = parts[0];
+
+    let problemInstanceId = null;
+    for (const option of $('#id_problem_instance_id option')) {
+        if (option.value === '' || !option.text.includes(problem))
+            continue;
+        if (problemInstanceId !== null)
+            return null;
+        problemInstanceId = option.value;
+    }
+    return problemInstanceId;
+}
+
+/**
  * Works in submit view in order to update program languages picker and code
  * field based on the user input to code and file fields.
  */
@@ -18,6 +43,19 @@ $(function() {
     // Initial values hold the user's preferred language, restored when the file is cleared.
     const initialLangs = new Map(Array.from(progLangs, ([piId, progLang]) => [piId, $(progLang).val()]));
     let hadFile = false;
+
+    // Selects the problem matching the chosen file's name, unless the user has
+    // already chosen a problem.
+    function selectProblemFromFile() {
+        const problemField = $('#id_problem_instance_id');
+        const file = fileField[0].files[0];
+        if (!file || !problemField.length || problemField.val())
+            return;
+
+        const problemInstanceId = guessProblemInstanceId(file.name);
+        if (problemInstanceId !== null)
+            problemField.val(problemInstanceId).trigger('change');
+    }
 
     function userInput() {
         const fileFieldVal = fileField.val();
@@ -47,6 +85,8 @@ $(function() {
         }
         hadFile = Boolean(fileFieldVal);
     }
+
+    fileField.on('input', selectProblemFromFile);
 
     if(fileField.length && codeField.length && languageFields.length) {
         codeField.on('input', userInput);
