@@ -1,3 +1,5 @@
+import logging
+
 from dateutil.parser import parse as parse_date
 from django.conf import settings
 from django.contrib import messages
@@ -16,6 +18,8 @@ from oioioi.base.preferences import ensure_preferences_exist_for_user
 from oioioi.base.utils.middleware import was_response_generated_by_exception
 from oioioi.base.utils.user import has_valid_name, has_valid_username
 from oioioi.su.utils import is_under_su
+
+logger = logging.getLogger(__name__)
 
 
 class HealthCheckMiddleware:
@@ -43,6 +47,7 @@ class HealthCheckMiddleware:
                 cursor.fetchone()
         # pylint: disable=broad-except
         except Exception:
+            logger.warning("Health check failed: database unavailable", exc_info=True)
             return HttpResponse("database unavailable\n", status=503, content_type="text/plain")
         return HttpResponse("ok\n", content_type="text/plain")
 
