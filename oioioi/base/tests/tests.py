@@ -21,6 +21,7 @@ from django.core.exceptions import PermissionDenied
 from django.core.files.uploadedfile import SimpleUploadedFile, TemporaryUploadedFile
 from django.core.handlers.wsgi import WSGIRequest
 from django.core.management import call_command
+from django.db import OperationalError
 from django.forms import ValidationError
 from django.forms.fields import CharField, IntegerField
 from django.http import HttpResponse, HttpResponseRedirect
@@ -87,6 +88,36 @@ class TestMigrations(TestCase):
     # in github workflow files. Otherwise the test seemingly always passes.
     def test_missing_migrations(self):
         call_command("makemigrations", "--check")
+
+
+class TestHealthCheck(TestCase):
+    def test_ok(self):
+        response = self.client.get("/healthz/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"ok\n")
+
+    def test_ignores_allowed_hosts(self):
+        response = self.client.get("/healthz/", HTTP_HOST="10.0.0.1:8000")
+        self.assertEqual(response.status_code, 200)
+
+    def test_no_session(self):
+        self.client.get("/healthz/")
+        self.assertNotIn(settings.SESSION_COOKIE_NAME, self.client.cookies)
+
+    def test_database_unavailable(self):
+        with (
+            patch("oioioi.base.middleware.connection.cursor", side_effect=OperationalError("connection refused")),
+            self.assertLogs("oioioi.base.middleware", level="WARNING") as logs,
+        ):
+            response = self.client.get("/healthz/")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.content, b"database unavailable\n")
+        self.assertIn("connection refused", logs.output[0])
+
+    @override_settings(HEALTH_CHECK_PATH=None)
+    def test_disabled(self):
+        response = self.client.get("/healthz/")
+        self.assertEqual(response.status_code, 404)
 
 
 class TestPermsTemplateTags(TestCase):

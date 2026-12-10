@@ -12,6 +12,16 @@ Then run::
 
 and restart the judging machines.
 
+Health check endpoint
+---------------------
+
+``oioioi.base.middleware.HealthCheckMiddleware`` answers ``/healthz/`` (see
+``HEALTH_CHECK_PATH``) for load balancer and Kubernetes probes: 200 when the
+database answers, 503 otherwise. It is added at the beginning of ``MIDDLEWARE``
+in ``default_settings.py``. If your ``settings.py`` assigns ``MIDDLEWARE`` from
+scratch instead of extending it, add the middleware as the first entry. Set
+``HEALTH_CHECK_PATH = None`` to disable it.
+
 OAuth2 tokens of inactive users
 -------------------------------
 
