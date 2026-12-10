@@ -485,9 +485,10 @@ class TestRecalc(TestCase):
             recalc = choose_for_recalculation()
         self.assertIsNotNone(recalc)
         Ranking.invalidate_contest(contest)
-        # Invalidated during the recalculation, but cooldown and the
-        # recalculation in progress both prevent choosing it again.
-        with fake_timezone_now(start + timedelta(minutes=30)):
+        # Invalidated during the recalculation. After the cooldown, but before
+        # RANKING_RECALC_TIMEOUT, the recalculation in progress prevents
+        # choosing it again.
+        with fake_timezone_now(start + timedelta(minutes=2)):
             self.assertIsNone(choose_for_recalculation())
 
     @override_settings(RANKING_RECALC_TIMEOUT=3600)
