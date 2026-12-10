@@ -927,6 +927,11 @@ ARCHIVE_USERCONTESTS = False
 # Changing this setting is reversible.
 HIDE_USERCONTESTS = False
 
+# Allows `manage.py anonymize`, which irreversibly replaces personal data in
+# the database. Set it only in settings of a disposable copy of the database
+# (e.g. a staging instance restored from a production dump).
+ANONYMIZATION_ALLOWED = False
+
 FORUM_PAGE_SIZE = 15
 FORUM_THREADS_PER_PAGE = 30
 FORUM_POSTS_PER_PAGE = 30
