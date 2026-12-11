@@ -324,7 +324,6 @@ If you want to split a date group, click the corresponding \
         var current_top = 0;
         var max_nonempty_top = 0;
         var overlapping = 0;
-        var empty_boxes = 0;
         var max_overlapping = simulate_overlapping(datebox_array);
         var default_left = rounds_num * ROUND_GROUP_WIDTH + DATEBOX_GAP;
         var datebox_left = default_left +
@@ -363,7 +362,6 @@ If you want to split a date group, click the corresponding \
                         my_top - target_position, overlapping);
             } else {
                 $this.children('.oioioi-timeline__connector').hide();
-                empty_boxes++;
             }
             $this.find('input').attr('tabindex', tabindex);
             tabindex++;

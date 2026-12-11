@@ -25,7 +25,6 @@ $(function() {
                             });
                         }).fail(function(jqxhr, textStatus, error){
                             $("label[for='" + compiler_select_id + "']").html(gettext("Compiler") + " <font color='red'>" + gettext("Failed to fetch available compilers" + "</font>"));
-                            var err = textStatus + ", " + error;
                     });
                 }
             }
