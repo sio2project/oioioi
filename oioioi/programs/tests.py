@@ -5,6 +5,7 @@ import urllib
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta  # pylint: disable=E0611
 from types import SimpleNamespace
+from unittest import mock
 
 import pytest
 import six
@@ -40,7 +41,7 @@ from oioioi.filetracker.tests import TestStreamingMixin
 from oioioi.problems.models import Problem
 from oioioi.programs import utils
 from oioioi.programs.controllers import ProgrammingContestController
-from oioioi.programs.handlers import collect_tests, make_report
+from oioioi.programs.handlers import collect_tests, delete_executable, make_report
 from oioioi.programs.models import (
     CheckerFormatForContest,
     CheckerFormatForProblem,
@@ -1599,6 +1600,38 @@ class ContestWithJudgeInfoController(ProgrammingContestController):
     def submission_judged(self, submission, rejudged=False):
         super().submission_judged(submission, rejudged)
         ContestWithJudgeInfoController.judged = True
+
+
+class TestOutputOnlySubmissionFile(TestCase, SubmitFileMixin):
+    fixtures = [
+        "test_users",
+        "test_contest",
+        "test_full_package",
+        "test_problem_instance",
+    ]
+
+    def test_submission_file_is_kept_after_judging(self):
+        problem_instance = ProblemInstance.objects.get()
+        ProblemAllowedLanguage.objects.create(problem=problem_instance.problem, language="Output-only")
+        contest = Contest.objects.get()
+        contest.controller_name = "oioioi.programs.tests.ContestWithJudgeInfoController"
+        contest.save()
+        self.assertTrue(self.client.login(username="test_user"))
+
+        ContestWithJudgeInfoController.judged = False
+        response = self.submit_file(contest, problem_instance, file_size=16, file_name="out.txt")
+        self._assertSubmitted(contest, response)
+        self.assertTrue(ContestWithJudgeInfoController.judged)
+
+        submission = ProgramSubmission.objects.latest("id")
+        self.assertEqual(submission.source_file.read(), b"a" * 16)
+
+    def test_delete_executable_compares_paths_without_version(self):
+        with mock.patch("oioioi.programs.handlers.get_client") as get_client:
+            delete_executable({"source_file": "/submissions/c/1.txt@1", "compiled_file": "/submissions/c/1.txt@2"})
+            get_client().delete_file.assert_not_called()
+            delete_executable({"source_file": "/submissions/c/2.cpp@1", "compiled_file": "/eval/c/2/1-exe@1"})
+            get_client().delete_file.assert_called_once_with("/eval/c/2/1-exe@1")
 
 
 class TestRejudge(TestCase, SubmitFileMixin):
