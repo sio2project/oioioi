@@ -1,11 +1,12 @@
 import re
-from datetime import UTC, datetime  # pylint: disable=E0611
+from datetime import UTC, datetime, timedelta  # pylint: disable=E0611
 
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.http import QueryDict
 from django.test.utils import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from oioioi.base.templatetags.simple_filters import result_color_class
 from oioioi.base.tests import (
@@ -290,7 +291,8 @@ class TestRankingViews(TestCase):
             self.assertTrue(ranking3.is_up_to_date())
             recalc = choose_for_recalculation()
             self.assertIsNone(recalc)
-            self.client.post(url, key="key")
+            with self.captureOnCommitCallbacks(execute=True):
+                self.client.post(url, key="key")
             ranking.refresh_from_db()
             ranking2.refresh_from_db()
             ranking3.refresh_from_db()
@@ -318,7 +320,8 @@ class TestRankingViews(TestCase):
             self.assertTrue(ranking3.is_up_to_date())
             recalc = choose_for_recalculation()
             self.assertIsNone(recalc)
-            self.client.post(url, key="key")
+            with self.captureOnCommitCallbacks(execute=True):
+                self.client.post(url, key="key")
             ranking.refresh_from_db()
             ranking2.refresh_from_db()
             ranking3.refresh_from_db()
@@ -389,7 +392,8 @@ class TestRecalc(TestCase):
         self.assertTrue(ranking.is_up_to_date())
         recalc = choose_for_recalculation()
         self.assertIsNone(recalc)
-        Ranking.invalidate_contest(contest)
+        with self.captureOnCommitCallbacks(execute=True):
+            Ranking.invalidate_contest(contest)
         ranking.refresh_from_db()
         self.assertFalse(ranking.is_up_to_date())
         recalc = choose_for_recalculation()
@@ -413,7 +417,8 @@ class TestRecalc(TestCase):
         self.assertTrue(r1_ranking.is_up_to_date())
         self.assertTrue(r2_ranking.is_up_to_date())
 
-        rc.invalidate_pi(pi)
+        with self.captureOnCommitCallbacks(execute=True):
+            rc.invalidate_pi(pi)
         contest_ranking.refresh_from_db()
         r1_ranking.refresh_from_db()
         r2_ranking.refresh_from_db()
@@ -422,7 +427,8 @@ class TestRecalc(TestCase):
         self.assertTrue(r2_ranking.is_up_to_date())
 
         pi.round = None
-        rc.invalidate_pi(pi)
+        with self.captureOnCommitCallbacks(execute=True):
+            rc.invalidate_pi(pi)
         r2_ranking.refresh_from_db()
         self.assertTrue(r2_ranking.is_up_to_date())
 
@@ -446,11 +452,84 @@ class TestRecalc(TestCase):
         self.assertTrue(ranking.is_up_to_date())
         recalc = choose_for_recalculation()
         self.assertIsNone(recalc)
-        PreferencesSaved.send(sender, user=result.user)
+        with self.captureOnCommitCallbacks() as callbacks:
+            PreferencesSaved.send(sender, user=result.user)
+        # The rankings are invalidated only after the commit.
+        ranking.refresh_from_db()
+        self.assertTrue(ranking.is_up_to_date())
+        self.assertEqual(len(callbacks), 1)
+        callbacks[0]()
         ranking.refresh_from_db()
         self.assertFalse(ranking.is_up_to_date())
         recalc = choose_for_recalculation()
         self.assertIsNotNone(recalc)
+
+    def test_preferences_saved_without_submissions(self):
+        class MockSender:
+            def __init__(self):
+                self.cleaned_data = {"terms_accepted": True}
+
+        from oioioi.base.models import PreferencesSaved
+
+        contest = Contest.objects.get()
+        ranking, _ = Ranking.objects.get_or_create(contest=contest, key="key", needs_recalculation=False)
+        user = User.objects.get(username="test_user2")
+        self.assertFalse(user.submission_set.exists())
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            PreferencesSaved.send(MockSender(), user=user)
+        self.assertEqual(callbacks, [])
+        ranking.refresh_from_db()
+        self.assertTrue(ranking.is_up_to_date())
+
+    def test_recalc_in_progress_is_not_chosen(self):
+        contest = Contest.objects.get()
+        Ranking.objects.get_or_create(contest=contest, key="key")
+        # Later than cooldown_date, which defaults to the real current time.
+        start = timezone.now() + timedelta(days=1)
+        with fake_timezone_now(start):
+            recalc = choose_for_recalculation()
+        self.assertIsNotNone(recalc)
+        with self.captureOnCommitCallbacks(execute=True):
+            Ranking.invalidate_contest(contest)
+        # Invalidated during the recalculation. After the cooldown, but before
+        # RANKING_RECALC_TIMEOUT, the recalculation in progress prevents
+        # choosing it again.
+        with fake_timezone_now(start + timedelta(minutes=2)):
+            self.assertIsNone(choose_for_recalculation())
+
+    @override_settings(RANKING_RECALC_TIMEOUT=3600)
+    def test_stale_recalc_is_taken_over(self):
+        contest = Contest.objects.get()
+        contest.controller_name = "oioioi.rankings.tests.MockRankingContestController"
+        contest.save()
+        ranking, _ = Ranking.objects.get_or_create(contest=contest, key="key")
+        start = timezone.now() + timedelta(days=1)
+        with fake_timezone_now(start):
+            old_recalc = choose_for_recalculation()
+        self.assertIsNotNone(old_recalc)
+        self.assertEqual(old_recalc.started_at, start)
+
+        # rankingsd died during the recalculation and never saved its results.
+        with fake_timezone_now(start + timedelta(minutes=59)):
+            self.assertIsNone(choose_for_recalculation())
+        with fake_timezone_now(start + timedelta(minutes=61)), self.assertLogs("oioioi.rankings.models.recalculation", "WARNING"):
+            new_recalc = choose_for_recalculation()
+        self.assertIsNotNone(new_recalc)
+        self.assertNotEqual(new_recalc.id, old_recalc.id)
+        self.assertFalse(RankingRecalc.objects.filter(id=old_recalc.id).exists())
+        ranking.refresh_from_db()
+        self.assertEqual(ranking.recalc_in_progress_id, new_recalc.id)
+
+        # A late result of the old recalculation is dropped.
+        recalculate(old_recalc)
+        ranking.refresh_from_db()
+        self.assertEqual(ranking.recalc_in_progress_id, new_recalc.id)
+        self.assertIsNone(ranking.serialized)
+
+        recalculate(new_recalc)
+        ranking.refresh_from_db()
+        self.assertTrue(ranking.is_up_to_date())
+        self.assertEqual(ranking.serialized, "serialized")
 
     def test_null_checking(self):
         contest = Contest.objects.get()
@@ -545,7 +624,8 @@ class TestRankingsdFrontend(TestCase):
         # Invalidate ranking
         pi = ProblemInstance.objects.get(pk=1)
         user = User.objects.get(username="test_user")
-        contest.controller.update_user_results(user, pi)
+        with self.captureOnCommitCallbacks(execute=True):
+            contest.controller.update_user_results(user, pi)
 
         # Make sure we're telling people that the ranking is outdated
         response = self.client.get(ranking_url)

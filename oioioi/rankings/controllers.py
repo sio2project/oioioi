@@ -16,7 +16,7 @@ from django.utils.translation import gettext_lazy as _
 from oioioi.base.models import PreferencesSaved
 from oioioi.base.utils import ObjectWithMixins, RegisteredSubclassesBase
 from oioioi.contests.controllers import ContestController, ContestControllerContext
-from oioioi.contests.models import Contest, ProblemInstance, UserResultForProblem
+from oioioi.contests.models import ProblemInstance, Submission, UserResultForProblem
 from oioioi.contests.utils import is_contest_basicadmin, is_contest_observer, visible_rounds
 from oioioi.filetracker.utils import make_content_disposition_header
 from oioioi.rankings.models import Ranking, RankingPage
@@ -426,9 +426,14 @@ class DefaultRankingController(RankingController):
 
 
 def update_rankings_with_user_callback(sender, user, **kwargs):
-    contests = Contest.objects.filter(probleminstance__submission__user=user)
-    for contest in contests:
-        Ranking.invalidate_contest(contest)
+    contest_ids = list(
+        Submission.objects.filter(user=user, problem_instance__contest__isnull=False)
+        .order_by()
+        .values_list("problem_instance__contest_id", flat=True)
+        .distinct()
+    )
+    if contest_ids:
+        Ranking.invalidate_queryset(Ranking.objects.filter(contest_id__in=contest_ids))
 
 
 PreferencesSaved.connect(update_rankings_with_user_callback)
