@@ -17,7 +17,9 @@ class MPRegistration(RegistrationModel):
         self.save()
 
 
-class MP2025Registration(RegistrationModel):
+class MPRegistrationBase(RegistrationModel):
+    """Registration data shared by MP editions since 2025."""
+
     terms_accepted = models.BooleanField(_("terms accepted"), default=False)
     birth_year = models.IntegerField(_("year of birth"))
     city = models.CharField(max_length=100, verbose_name=_("city"))
@@ -30,6 +32,9 @@ class MP2025Registration(RegistrationModel):
     )
     teacher = models.CharField(max_length=100, verbose_name=_("teacher's name"), blank=True)
 
+    class Meta:
+        abstract = True
+
     def erase_data(self):
         self.terms_accepted = False
         self.birth_year = 1900
@@ -37,6 +42,42 @@ class MP2025Registration(RegistrationModel):
         self.school = None
         self.teacher = "Account deleted"
         self.save()
+
+
+class MP2025Registration(MPRegistrationBase):
+    pass
+
+
+USES_AI_PROMPT = _(
+    "Please answer honestly: will you use AI while solving the tasks? Both answers are allowed. "
+    "Participants who use AI and those who don't are ranked in two separate rankings."
+)
+USES_AI_CHOICES = [
+    (False, _("I declare that I will not use AI in any way while solving the tasks, including for solution hints, writing code or debugging.")),
+    (True, _("I may use AI while solving the tasks.")),
+]
+
+
+class MP2026Registration(MPRegistrationBase):
+    uses_ai = models.BooleanField(choices=USES_AI_CHOICES, verbose_name=_("use of AI"))
+
+
+class MPUsesAIPhrase(models.Model):
+    """Contest-specific texts of the AI declaration.
+    An empty text means the default (``USES_AI_PROMPT`` or ``USES_AI_CHOICES``).
+    """
+
+    contest = models.OneToOneField(Contest, related_name="mp_uses_ai_phrase", on_delete=models.CASCADE)
+    prompt_text = models.TextField(_("question shown above the options"), blank=True)
+    no_ai_text = models.TextField(_("text of the option without AI"), blank=True)
+    ai_text = models.TextField(_("text of the option with AI"), blank=True)
+
+    class Meta:
+        verbose_name = _("texts of the AI declaration options")
+        verbose_name_plural = _("texts of the AI declaration options")
+
+    def __str__(self):
+        return ""
 
 
 class SubmissionScoreMultiplier(models.Model):

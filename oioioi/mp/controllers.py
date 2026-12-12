@@ -5,7 +5,7 @@ from django.utils.translation import gettext_lazy as _
 from oioioi.base.utils.query_helpers import Q_always_true
 from oioioi.base.utils.redirect import safe_redirect
 from oioioi.contests.models import RegistrationStatus, Submission, SubmissionReport
-from oioioi.mp.models import MPRegistration, SubmissionScoreMultiplier
+from oioioi.mp.models import MP2026Registration, MPUsesAIPhrase, SubmissionScoreMultiplier
 from oioioi.mp.score import FloatScore
 from oioioi.participants.controllers import ParticipantsController
 from oioioi.participants.models import Participant
@@ -92,7 +92,7 @@ class MPRegistrationController(ParticipantsController):
         return super().mixins_for_admin() + (TermsAcceptedPhraseAdminMixin,)
 
     def can_change_terms_accepted_phrase(self, request):
-        return not MPRegistration.objects.filter(participant__contest=request.contest).exists()
+        return not self.get_model_class().objects.filter(participant__contest=request.contest).exists()
 
 
 class MP2025RegistrationController(MPRegistrationController):
@@ -101,6 +101,46 @@ class MP2025RegistrationController(MPRegistrationController):
         from oioioi.mp.forms import MP2025RegistrationForm
 
         return MP2025RegistrationForm
+
+    @property
+    def participant_admin(self):
+        from oioioi.mp.admin import MP2025RegistrationParticipantAdmin
+
+        return MP2025RegistrationParticipantAdmin
+
+
+class MP2026RegistrationController(MP2025RegistrationController):
+    @property
+    def form_class(self):
+        from oioioi.mp.forms import MP2026RegistrationForm
+
+        return MP2026RegistrationForm
+
+    @property
+    def participant_admin(self):
+        from oioioi.mp.admin import MP2026RegistrationParticipantAdmin
+
+        return MP2026RegistrationParticipantAdmin
+
+    # The AI declaration must not change, so participants can't deregister and register again.
+    def can_unregister(self, request, participant):
+        return False
+
+    def get_uses_ai_phrase(self):
+        try:
+            return self.contest.mp_uses_ai_phrase
+        except MPUsesAIPhrase.DoesNotExist:
+            return None
+
+    def get_form(self, request, participant=None):
+        form = super().get_form(request, participant)
+        form.set_uses_ai_texts(self.get_uses_ai_phrase())
+        return form
+
+    def mixins_for_admin(self):
+        from oioioi.mp.admin import MPUsesAIPhraseAdminMixin
+
+        return super().mixins_for_admin() + (MPUsesAIPhraseAdminMixin,)
 
 
 class MPContestController(ProgrammingContestController):
@@ -213,6 +253,50 @@ class MPRankingController(DefaultRankingController):
         return False
 
 
+AI_RANKING_SUFFIX = "-ai"
+
+
+class MP2026RankingController(MPRankingController):
+    """Every ranking leaves out participants who declared using AI, except
+    the rankings whose key ends with ``AI_RANKING_SUFFIX``, which show only them.
+    Every ranking has such an AI twin.
+    """
+
+    description = _("MP style ranking with an AI ranking")
+
+    def _is_ai_key(self, key):
+        return self.get_partial_key(key).endswith(AI_RANKING_SUFFIX)
+
+    def _without_ai_suffix(self, key):
+        """Removes the '-ai' suffix (if present) from the full key to let parent classes handle it."""
+        if not self._is_ai_key(key):
+            return key
+        return self.replace_partial_key(key, self.get_partial_key(key).removesuffix(AI_RANKING_SUFFIX))
+
+    def _rounds_for_key(self, key):
+        return super()._rounds_for_key(self._without_ai_suffix(key))
+
+    def _with_ai_twins(self, partial_keys):
+        """Adds `AI_RANKING_SUFFIX` to every partial key which doesn't end with it already."""
+        return partial_keys + [key + AI_RANKING_SUFFIX for key in partial_keys if not key.endswith(AI_RANKING_SUFFIX)]
+
+    def partial_keys_for_probleminstance(self, pi):
+        return self._with_ai_twins(super().partial_keys_for_probleminstance(pi))
+
+    def available_rankings(self, request):
+        rankings = super().available_rankings(request)
+        no_ai = [(key, _("%(name)s") % {"name": name}) for key, name in rankings]
+        ai = [(key + AI_RANKING_SUFFIX, _("%(name)s (AI)") % {"name": name}) for key, name in rankings]
+        return no_ai + ai
+
+    def filter_users_for_ranking(self, key, queryset):
+        queryset = super().filter_users_for_ranking(self._without_ai_suffix(key), queryset)
+        ai_users = MP2026Registration.objects.filter(participant__contest=self.contest, uses_ai=True).values("participant__user_id")
+        if self._is_ai_key(key):
+            return queryset.filter(id__in=ai_users)
+        return queryset.exclude(id__in=ai_users)
+
+
 class MP2024ContestController(MPContestController):
     description = _("Master of Programming 2024")
 
@@ -278,3 +362,13 @@ class MP2025ContestController(MP2024ContestController):
 
     def registration_controller(self):
         return MP2025RegistrationController(self.contest)
+
+
+class MP2026ContestController(MP2025ContestController):
+    description = _("Master of Programming 2026")
+
+    def registration_controller(self):
+        return MP2026RegistrationController(self.contest)
+
+    def ranking_controller(self):
+        return MP2026RankingController(self.contest)

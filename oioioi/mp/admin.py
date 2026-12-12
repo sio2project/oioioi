@@ -3,8 +3,8 @@ from django.utils.translation import gettext_lazy as _
 from oioioi.base import admin
 from oioioi.contests.admin import ContestAdmin
 from oioioi.mp.controllers import MPContestController
-from oioioi.mp.forms import MPRegistrationForm
-from oioioi.mp.models import MPRegistration, SubmissionScoreMultiplier
+from oioioi.mp.forms import MP2025RegistrationForm, MP2026RegistrationAdminForm, MPRegistrationForm
+from oioioi.mp.models import MP2025Registration, MP2026Registration, MPRegistration, MPUsesAIPhrase, SubmissionScoreMultiplier
 from oioioi.participants.admin import ParticipantAdmin
 
 
@@ -34,6 +34,47 @@ class MPRegistrationParticipantAdmin(ParticipantAdmin):
         if "delete_selected" in actions:
             del actions["delete_selected"]
         return actions
+
+
+class MP2025RegistrationInline(MPRegistrationInline):
+    model = MP2025Registration
+    form = MP2025RegistrationForm
+
+
+class MP2025RegistrationParticipantAdmin(MPRegistrationParticipantAdmin):
+    inlines = tuple(ParticipantAdmin.inlines) + (MP2025RegistrationInline,)
+
+
+class MP2026RegistrationInline(MPRegistrationInline):
+    model = MP2026Registration
+    form = MP2026RegistrationAdminForm
+
+
+class MP2026RegistrationParticipantAdmin(MPRegistrationParticipantAdmin):
+    inlines = tuple(ParticipantAdmin.inlines) + (MP2026RegistrationInline,)
+
+
+class MPUsesAIPhraseInline(admin.StackedInline):
+    model = MPUsesAIPhrase
+    max_num = 1
+    can_delete = False
+    category = _("Advanced")
+
+    # Participants answered the declaration as it was worded, so the texts
+    # can't change once anyone has registered (the same rule as for the terms).
+    def get_readonly_fields(self, request, obj=None):
+        result = super().get_readonly_fields(request, obj)
+        if not request.contest.controller.registration_controller().can_change_terms_accepted_phrase(request):
+            result = tuple(result) + ("prompt_text", "no_ai_text", "ai_text")
+        return result
+
+
+class MPUsesAIPhraseAdminMixin:
+    """Adds :class:`~oioioi.mp.models.MPUsesAIPhrase` to an admin panel."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.inlines = tuple(self.inlines) + (MPUsesAIPhraseInline,)
 
 
 class SubmissionScoreMultiplierInline(admin.TabularInline):
