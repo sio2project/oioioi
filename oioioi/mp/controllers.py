@@ -285,7 +285,7 @@ class MP2027RankingController(MPRankingController):
 
     def available_rankings(self, request):
         rankings = super().available_rankings(request)
-        no_ai = [(key, _("%(name)s") % {"name": name}) for key, name in rankings]
+        no_ai = list(rankings)
         ai = [(key + AI_RANKING_SUFFIX, _("%(name)s (AI)") % {"name": name}) for key, name in rankings]
         return no_ai + ai
 
