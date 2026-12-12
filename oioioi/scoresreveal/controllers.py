@@ -49,6 +49,10 @@ class ScoresRevealContestControllerMixin:
         """
         if self.is_scores_reveals_disabled(request, submission):
             minutes_disabled = self.get_scores_reveals_disable_time(submission.problem_instance)
+            if not minutes_disabled:
+                # Without a disable time only submissions sent after the round get here,
+                # and there is no number of minutes to show.
+                return False, _("The round is not active.")
             return False, mark_safe(
                 ngettext_lazy(
                     "Scores revealing is disabled during the last <strong>minute</strong> of the round.",

@@ -258,6 +258,22 @@ class TestScoresAutoReveal(TestCase):
             no_whitespaces_response = re.sub(r"\s*", "", response.content.decode("utf-8"))
             self.assertIn("<td>100</td>", no_whitespaces_response)
 
+    def test_submitted_after_round_without_disable_time(self):
+        config = ScoreRevealConfig.objects.get()
+        config.disable_time = None
+        config.save()
+        submission = Submission.objects.get(pk=4)
+        submission.date = datetime(2012, 8, 10, 5, tzinfo=UTC)
+        submission.save()
+
+        # After the round, before the results.
+        with fake_time(datetime(2012, 8, 11, tzinfo=UTC)):
+            response = self.get_submission_page(4)
+            self.assertNotIn("<td>100</td>", self.no_whitespaces(response))
+            self.assertContains(response, "The round is not active.")
+            my_submissions_url = reverse("my_submissions", kwargs={"contest_id": Contest.objects.get().id})
+            self.assertEqual(self.client.get(my_submissions_url).status_code, 200)
+
 
 class TestRoundStartDelayProperties(TestCase):
     fixtures = [
