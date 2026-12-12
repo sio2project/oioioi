@@ -73,8 +73,8 @@ class MPUsesAIPhrase(models.Model):
     ai_text = models.TextField(_("text of the option with AI"), blank=True)
 
     class Meta:
-        verbose_name = _("texts of the AI declaration options")
-        verbose_name_plural = _("texts of the AI declaration options")
+        verbose_name = _("AI declaration texts' configuration")
+        verbose_name_plural = _("AI declaration texts' configuration")
 
     def __str__(self):
         return ""

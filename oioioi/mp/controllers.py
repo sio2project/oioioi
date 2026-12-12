@@ -259,7 +259,7 @@ AI_RANKING_SUFFIX = "-ai"
 class MP2027RankingController(MPRankingController):
     """Every ranking leaves out participants who declared using AI, except
     the rankings whose key ends with ``AI_RANKING_SUFFIX``, which show only them.
-    Every ranking has such an AI twin.
+    Every ranking has such an AI version.
     """
 
     description = _("MP style ranking with an AI ranking")
@@ -268,7 +268,7 @@ class MP2027RankingController(MPRankingController):
         return self.get_partial_key(key).endswith(AI_RANKING_SUFFIX)
 
     def _without_ai_suffix(self, key):
-        """Removes the '-ai' suffix (if present) from the full key to let parent classes handle it."""
+        """Removes ``AI_RANKING_SUFFIX`` (if present) from the full key to let parent classes handle it."""
         if not self._is_ai_key(key):
             return key
         return self.replace_partial_key(key, self.get_partial_key(key).removesuffix(AI_RANKING_SUFFIX))
@@ -276,12 +276,12 @@ class MP2027RankingController(MPRankingController):
     def _rounds_for_key(self, key):
         return super()._rounds_for_key(self._without_ai_suffix(key))
 
-    def _with_ai_twins(self, partial_keys):
-        """Adds `AI_RANKING_SUFFIX` to every partial key which doesn't end with it already."""
+    def _with_ai_keys(self, partial_keys):
+        """Adds ``AI_RANKING_SUFFIX`` to every partial key which doesn't end with it already."""
         return partial_keys + [key + AI_RANKING_SUFFIX for key in partial_keys if not key.endswith(AI_RANKING_SUFFIX)]
 
     def partial_keys_for_probleminstance(self, pi):
-        return self._with_ai_twins(super().partial_keys_for_probleminstance(pi))
+        return self._with_ai_keys(super().partial_keys_for_probleminstance(pi))
 
     def available_rankings(self, request):
         rankings = super().available_rankings(request)
