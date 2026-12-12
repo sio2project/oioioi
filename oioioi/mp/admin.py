@@ -3,8 +3,8 @@ from django.utils.translation import gettext_lazy as _
 from oioioi.base import admin
 from oioioi.contests.admin import ContestAdmin
 from oioioi.mp.controllers import MPContestController
-from oioioi.mp.forms import MP2025RegistrationForm, MP2026RegistrationAdminForm, MPRegistrationForm
-from oioioi.mp.models import MP2025Registration, MP2026Registration, MPRegistration, MPUsesAIPhrase, SubmissionScoreMultiplier
+from oioioi.mp.forms import MP2025RegistrationForm, MP2027RegistrationAdminForm, MPRegistrationForm
+from oioioi.mp.models import MP2025Registration, MP2027Registration, MPRegistration, MPUsesAIPhrase, SubmissionScoreMultiplier
 from oioioi.participants.admin import ParticipantAdmin
 
 
@@ -45,13 +45,13 @@ class MP2025RegistrationParticipantAdmin(MPRegistrationParticipantAdmin):
     inlines = tuple(ParticipantAdmin.inlines) + (MP2025RegistrationInline,)
 
 
-class MP2026RegistrationInline(MPRegistrationInline):
-    model = MP2026Registration
-    form = MP2026RegistrationAdminForm
+class MP2027RegistrationInline(MPRegistrationInline):
+    model = MP2027Registration
+    form = MP2027RegistrationAdminForm
 
 
-class MP2026RegistrationParticipantAdmin(MPRegistrationParticipantAdmin):
-    inlines = tuple(ParticipantAdmin.inlines) + (MP2026RegistrationInline,)
+class MP2027RegistrationParticipantAdmin(MPRegistrationParticipantAdmin):
+    inlines = tuple(ParticipantAdmin.inlines) + (MP2027RegistrationInline,)
 
 
 class MPUsesAIPhraseInline(admin.StackedInline):

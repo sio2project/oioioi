@@ -7,8 +7,8 @@ from django.urls import reverse
 
 from oioioi.base.tests import TestCase, fake_time
 from oioioi.contests.models import Contest, ProblemInstance, UserResultForProblem
-from oioioi.mp.forms import MP2026RegistrationAdminForm, MP2026RegistrationForm
-from oioioi.mp.models import MP2025Registration, MP2026Registration, MPUsesAIPhrase
+from oioioi.mp.forms import MP2027RegistrationAdminForm, MP2027RegistrationForm
+from oioioi.mp.models import MP2025Registration, MP2027Registration, MPUsesAIPhrase
 from oioioi.mp.score import FloatScore
 from oioioi.participants.models import Participant, TermsAcceptedPhrase
 from oioioi.rankings.models import Ranking
@@ -123,7 +123,7 @@ class TestSubmissionScoreMultiplier(TestCase):
             self.assertEqual(res.score, urfp.score)
 
 
-MP2026_CONTROLLER = "oioioi.mp.controllers.MP2026ContestController"
+MP2027_CONTROLLER = "oioioi.mp.controllers.MP2027ContestController"
 
 
 def _set_controller(controller_name):
@@ -133,11 +133,11 @@ def _set_controller(controller_name):
     return contest
 
 
-class TestMP2026Registration(TestCase):
+class TestMP2027Registration(TestCase):
     fixtures = ["test_mp_users", "test_mp_contest"]
 
     def setUp(self):
-        self.contest = _set_controller(MP2026_CONTROLLER)
+        self.contest = _set_controller(MP2027_CONTROLLER)
         self.url = reverse("participants_register", kwargs={"contest_id": self.contest.id})
         self.assertTrue(self.client.login(username="test_user2"))
 
@@ -147,7 +147,7 @@ class TestMP2026Registration(TestCase):
         return self.client.post(self.url, form_data)
 
     def _registration(self):
-        return MP2026Registration.objects.get(participant__user__username="test_user2")
+        return MP2027Registration.objects.get(participant__user__username="test_user2")
 
     def test_uses_ai_is_required_and_not_preselected(self):
         response = self.client.get(self.url)
@@ -156,7 +156,7 @@ class TestMP2026Registration(TestCase):
         response = self._post()
         self.assertEqual(response.status_code, 200)
         self.assertIn("uses_ai", response.context["form"].errors)
-        self.assertFalse(MP2026Registration.objects.exists())
+        self.assertFalse(MP2027Registration.objects.exists())
 
     def test_uses_ai_cannot_be_changed_by_participant(self):
         self.assertEqual(self._post(uses_ai="True").status_code, 302)
@@ -188,16 +188,16 @@ class TestMP2026Registration(TestCase):
         self.assertTrue(Participant.objects.filter(user__username="test_user2", contest=self.contest).exists())
 
 
-class TestMP2026Ranking(TestCase):
+class TestMP2027Ranking(TestCase):
     """test_user1 declared no AI, test_user2 declared AI, test_user3 has results but no registration."""
 
     fixtures = ["test_mp_users", "test_mp_contest"]
 
     def setUp(self):
-        self.contest = _set_controller(MP2026_CONTROLLER)
+        self.contest = _set_controller(MP2027_CONTROLLER)
         for username, uses_ai in [("test_user1", False), ("test_user2", True)]:
             participant, _ = Participant.objects.get_or_create(contest=self.contest, user=User.objects.get(username=username))
-            MP2026Registration.objects.create(participant=participant, terms_accepted=True, birth_year=2008, city="Krakow", uses_ai=uses_ai)
+            MP2027Registration.objects.create(participant=participant, terms_accepted=True, birth_year=2008, city="Krakow", uses_ai=uses_ai)
         self.round_key = str(ProblemInstance.objects.get(short_name="squ").round_id)
 
     def _usernames(self, key):
@@ -219,7 +219,7 @@ class TestMP2026Ranking(TestCase):
             no_ai_keys = [key for key in keys if not key.endswith("-ai")]
             self.assertEqual(keys, no_ai_keys + [key + "-ai" for key in no_ai_keys])
             self.assertEqual(response.context["key"], "c")
-            self.assertEqual(str(response.context["choices"][0][1]), "Contest (no AI)")
+            self.assertEqual(str(response.context["choices"][0][1]), "Contest")
             self.assertEqual(str(response.context["choices"][len(no_ai_keys)][1]), "Contest (AI)")
 
             response = self.client.get(reverse("ranking", kwargs={"contest_id": self.contest.id, "key": "c-ai"}))
@@ -263,7 +263,7 @@ class TestMPRegistrationAdmin(TestCase):
     def test_participant_page_shows_edition_registration(self):
         for controller_name, model, fields in [
             ("oioioi.mp.controllers.MP2025ContestController", MP2025Registration, {}),
-            (MP2026_CONTROLLER, MP2026Registration, {"uses_ai": True}),
+            (MP2027_CONTROLLER, MP2027Registration, {"uses_ai": True}),
         ]:
             _set_controller(controller_name)
             self._register(model, **fields)
@@ -275,14 +275,14 @@ class TestMPRegistrationAdmin(TestCase):
             self.participant = Participant.objects.create(contest=Contest.objects.get(), user=User.objects.get(username="test_user1"))
 
     def test_only_admins_can_change_uses_ai(self):
-        registration = self._register(MP2026Registration, uses_ai=True)
+        registration = self._register(MP2027Registration, uses_ai=True)
         data = {"birth_year": 2008, "city": "Krakow", "teacher": "", "school": "", "terms_accepted": "on", "uses_ai": "False"}
 
-        form = MP2026RegistrationForm(data, instance=registration)
+        form = MP2027RegistrationForm(data, instance=registration)
         self.assertTrue(form.is_valid())
         self.assertTrue(form.save().uses_ai)
 
-        form = MP2026RegistrationAdminForm(data, instance=registration)
+        form = MP2027RegistrationAdminForm(data, instance=registration)
         self.assertTrue(form.is_valid())
         self.assertFalse(form.save().uses_ai)
 
@@ -307,6 +307,6 @@ class TestMPRegistrationAdmin(TestCase):
         _set_controller("oioioi.mp.controllers.MP2025ContestController")
         self._assert_texts_lock(MP2025Registration, {}, ai_texts=False)
 
-    def test_texts_lock_mp2026(self):
-        _set_controller(MP2026_CONTROLLER)
-        self._assert_texts_lock(MP2026Registration, {"uses_ai": False}, ai_texts=True)
+    def test_texts_lock_mp2027(self):
+        _set_controller(MP2027_CONTROLLER)
+        self._assert_texts_lock(MP2027Registration, {"uses_ai": False}, ai_texts=True)

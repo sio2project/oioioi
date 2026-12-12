@@ -58,7 +58,7 @@ USES_AI_CHOICES = [
 ]
 
 
-class MP2026Registration(MPRegistrationBase):
+class MP2027Registration(MPRegistrationBase):
     uses_ai = models.BooleanField(choices=USES_AI_CHOICES, verbose_name=_("use of AI"))
 
 

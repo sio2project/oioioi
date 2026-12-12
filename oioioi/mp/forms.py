@@ -6,7 +6,7 @@ from django.forms import ValidationError
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
-from oioioi.mp.models import USES_AI_CHOICES, USES_AI_PROMPT, MP2025Registration, MP2026Registration, MPRegistration
+from oioioi.mp.models import USES_AI_CHOICES, USES_AI_PROMPT, MP2025Registration, MP2027Registration, MPRegistration
 from oioioi.oi.forms import SchoolSelect
 
 
@@ -52,12 +52,12 @@ class MP2025RegistrationForm(MPRegistrationForm):
         self.fields["teacher"].label += f" ({_('optional')})"
 
 
-class MP2026RegistrationForm(MP2025RegistrationForm):
+class MP2027RegistrationForm(MP2025RegistrationForm):
     # Participants can't change their AI declaration once registered.
     lock_uses_ai = True
 
     class Meta(MP2025RegistrationForm.Meta):
-        model = MP2026Registration
+        model = MP2027Registration
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -82,6 +82,6 @@ class MP2026RegistrationForm(MP2025RegistrationForm):
         ]
 
 
-class MP2026RegistrationAdminForm(MP2026RegistrationForm):
+class MP2027RegistrationAdminForm(MP2027RegistrationForm):
     # Contest admins may correct a participant's AI declaration.
     lock_uses_ai = False

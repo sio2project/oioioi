@@ -5,7 +5,7 @@ from django.utils.translation import gettext_lazy as _
 from oioioi.base.utils.query_helpers import Q_always_true
 from oioioi.base.utils.redirect import safe_redirect
 from oioioi.contests.models import RegistrationStatus, Submission, SubmissionReport
-from oioioi.mp.models import MP2026Registration, MPUsesAIPhrase, SubmissionScoreMultiplier
+from oioioi.mp.models import MP2027Registration, MPUsesAIPhrase, SubmissionScoreMultiplier
 from oioioi.mp.score import FloatScore
 from oioioi.participants.controllers import ParticipantsController
 from oioioi.participants.models import Participant
@@ -109,18 +109,18 @@ class MP2025RegistrationController(MPRegistrationController):
         return MP2025RegistrationParticipantAdmin
 
 
-class MP2026RegistrationController(MP2025RegistrationController):
+class MP2027RegistrationController(MP2025RegistrationController):
     @property
     def form_class(self):
-        from oioioi.mp.forms import MP2026RegistrationForm
+        from oioioi.mp.forms import MP2027RegistrationForm
 
-        return MP2026RegistrationForm
+        return MP2027RegistrationForm
 
     @property
     def participant_admin(self):
-        from oioioi.mp.admin import MP2026RegistrationParticipantAdmin
+        from oioioi.mp.admin import MP2027RegistrationParticipantAdmin
 
-        return MP2026RegistrationParticipantAdmin
+        return MP2027RegistrationParticipantAdmin
 
     # The AI declaration must not change, so participants can't deregister and register again.
     def can_unregister(self, request, participant):
@@ -256,7 +256,7 @@ class MPRankingController(DefaultRankingController):
 AI_RANKING_SUFFIX = "-ai"
 
 
-class MP2026RankingController(MPRankingController):
+class MP2027RankingController(MPRankingController):
     """Every ranking leaves out participants who declared using AI, except
     the rankings whose key ends with ``AI_RANKING_SUFFIX``, which show only them.
     Every ranking has such an AI twin.
@@ -291,7 +291,7 @@ class MP2026RankingController(MPRankingController):
 
     def filter_users_for_ranking(self, key, queryset):
         queryset = super().filter_users_for_ranking(self._without_ai_suffix(key), queryset)
-        ai_users = MP2026Registration.objects.filter(participant__contest=self.contest, uses_ai=True).values("participant__user_id")
+        ai_users = MP2027Registration.objects.filter(participant__contest=self.contest, uses_ai=True).values("participant__user_id")
         if self._is_ai_key(key):
             return queryset.filter(id__in=ai_users)
         return queryset.exclude(id__in=ai_users)
@@ -364,11 +364,11 @@ class MP2025ContestController(MP2024ContestController):
         return MP2025RegistrationController(self.contest)
 
 
-class MP2026ContestController(MP2025ContestController):
-    description = _("Master of Programming 2026")
+class MP2027ContestController(MP2025ContestController):
+    description = _("Master of Programming 2027")
 
     def registration_controller(self):
-        return MP2026RegistrationController(self.contest)
+        return MP2027RegistrationController(self.contest)
 
     def ranking_controller(self):
-        return MP2026RankingController(self.contest)
+        return MP2027RankingController(self.contest)

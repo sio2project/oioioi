@@ -12,7 +12,7 @@ register(
 )
 register("mp.MPUsesAIPhrase", {"prompt_text": KEEP, "no_ai_text": KEEP, "ai_text": KEEP})
 register(
-    "mp.MP2026Registration",
+    "mp.MP2027Registration",
     {
         "birth_year": Const(2000),
         "city": Const("City"),
