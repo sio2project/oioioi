@@ -36,11 +36,11 @@
         {% endif %}
 
         {% if field|is_checkbox_select_multiple or field|is_radioselect %}
-            {% for pk, choice in field.field.widget.choices %}
+            {% for option in field %}
                 <div class="form-check ms-2">
-                    <input class="form-check-input{% if field.errors %} is-invalid{% endif %}" id="id_{{ field.name }}_{{ forloop.counter0 }}" name="{{ field.name }}" type="{% if field|is_radioselect %}radio{% else %}checkbox{% endif %}" value="{{ pk }}" data-submit="{{ field.field.widget.attrs|safe_lookup:"data-submit" }}">
-                    <label class="form-check-label" for="id_{{ field.name }}_{{ forloop.counter0 }}">
-                        {{ choice }}
+                    <input class="form-check-input{% if field.errors %} is-invalid{% endif %}" id="{{ option.id_for_label }}" name="{{ option.data.name }}" type="{{ option.data.type }}" value="{{ option.data.value }}"{% if option.data.selected %} checked{% endif %}{% if option.data.attrs.disabled %} disabled{% endif %} data-submit="{{ field.field.widget.attrs|safe_lookup:"data-submit" }}">
+                    <label class="form-check-label" for="{{ option.id_for_label }}">
+                        {{ option.choice_label }}
                     </label>
                 </div>
             {% endfor %}
