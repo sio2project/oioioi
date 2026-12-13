@@ -33,6 +33,9 @@ $oioioi-navbar-user-changed-background: darken($danger, 20%) !default;
 
 // Breakpoint at which admin badges get shrunk to save some space
 $oioioi-navbar-badge-lg-width: 80px !default;
+$oioioi-navbar-contest-max-width: 220px !default;
+$oioioi-navbar-contest-md-max-width: 160px !default;
+$oioioi-navbar-contest-sm-max-width: 120px !default;
 
 // Upper limits of the fixed-size texts, beyond which they are cut with an ellipsis. The brand
 // limit is a string, because libsass cannot evaluate `min()` with mixed units.
@@ -206,6 +209,7 @@ body {
     > .contest-name {
       @include text-overflow();
       margin-right: .5em;
+      max-width: $oioioi-navbar-contest-max-width;
     }
   }
 
@@ -268,6 +272,11 @@ body {
       height: $oioioi-navbar-brand-img-height;
     }
 
+
+    .dropdown > .contest-picker > .contest-name {
+      max-width: $oioioi-navbar-contest-md-max-width;
+    }
+
     .dropdown-header {
       background-color: $oioioi-navbar-dropdown-header-bgcolor;
       border-top: $oioioi-navbar-dropdown-header-border;
@@ -299,6 +308,10 @@ body {
       > .dropdown-menu > li > a {
         padding: $oioioi-navbar-padding-base-vertical $oioioi-navbar-padding-base-horizontal;
       }
+    }
+
+    .dropdown > .contest-picker > .contest-name {
+      max-width: $oioioi-navbar-contest-sm-max-width;
     }
   }
 }
