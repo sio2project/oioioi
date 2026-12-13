@@ -5,13 +5,14 @@ from django.contrib.admin.utils import quote
 from django.contrib.auth.models import User
 from django.urls import reverse
 
-from oioioi.base.tests import TestCase, fake_time
-from oioioi.contests.models import Contest, ProblemInstance, UserResultForProblem
+from oioioi.base.tests import TestCase, fake_time, fake_timezone_now
+from oioioi.contests.models import Contest, ProblemInstance, Round, UserResultForProblem
 from oioioi.mp.forms import MP2027RegistrationAdminForm, MP2027RegistrationForm
 from oioioi.mp.models import MP2025Registration, MP2027Registration, MPUsesAIPhrase
 from oioioi.mp.score import FloatScore
 from oioioi.participants.models import Participant, TermsAcceptedPhrase
 from oioioi.rankings.models import Ranking
+from oioioi.scoresreveal.models import ScoreReveal, ScoreRevealConfig
 from oioioi.usergroups.models import UserGroup, UserGroupRanking
 
 
@@ -310,3 +311,75 @@ class TestMPRegistrationAdmin(TestCase):
     def test_texts_lock_mp2027(self):
         _set_controller(MP2027_CONTROLLER)
         self._assert_texts_lock(MP2027Registration, {"uses_ai": False}, ai_texts=True)
+
+
+class TestMP2027RevealedScoresRanking(TestCase):
+    """Round 1 (``squ``) has scores reveal and its results aren't public yet; Round 2's are.
+
+    On ``squ``: test_user1 sent 100 and 0 points during the round, test_user4 sent 0 points,
+    test_user2 and test_user3 sent 100 points only after the round (50 points with the multiplier).
+    """
+
+    fixtures = ["test_mp_users", "test_mp_contest"]
+    during_results_embargo = datetime(2023, 1, 5, 12, 30, tzinfo=UTC)
+
+    def setUp(self):
+        self.contest = _set_controller(MP2027_CONTROLLER)
+        Round.objects.filter(name="Round 1").update(results_date=datetime(2023, 1, 10, tzinfo=UTC))
+        self.squ = ProblemInstance.objects.get(short_name="squ")
+        self.config = ScoreRevealConfig.objects.create(problem_instance=self.squ, reveal_limit=2)
+
+    def _scores(self, key, when=during_results_embargo):
+        """Maps username to its ``squ`` score (``None`` when there is no result) in the ranking."""
+        with fake_timezone_now(when):
+            ranking = self.contest.controller.ranking_controller().serialize_ranking(key)
+        pis = [pi for pi, _ in ranking["problem_instances"]]
+        if self.squ not in pis:
+            return None
+        index = pis.index(self.squ)
+        return {row["user"].username: row["results"][index] and row["results"][index].score for row in ranking["rows"]}
+
+    def test_only_revealed_scores(self):
+        self.assertEqual(self._scores("regular#c")["test_user1"], None)
+        ScoreReveal.objects.create(submission_id=3)  # 0 points
+        self.assertEqual(self._scores("regular#c")["test_user1"], FloatScore(0))
+        ScoreReveal.objects.create(submission_id=2)  # 100 points
+        self.assertEqual(self._scores("regular#c")["test_user1"], FloatScore(100))
+
+    def test_auto_reveal_skips_submissions_after_the_round(self):
+        self.config.reveal_limit = None
+        self.config.save()
+        scores = self._scores("regular#c")
+        self.assertEqual(scores["test_user1"], FloatScore(100))
+        self.assertIsNone(scores["test_user3"])  # only a submission after the round, worth 50 points in the end
+
+    def test_admins_and_public_results_see_everything(self):
+        self.assertEqual(self._scores("admin#c")["test_user3"], FloatScore(50))
+        self.assertEqual(self._scores("regular#c", when=datetime(2023, 1, 11, tzinfo=UTC))["test_user3"], FloatScore(50))
+
+    def test_round_without_scores_reveal_stays_hidden(self):
+        self.config.delete()
+        self.assertIsNone(self._scores("regular#c"))
+
+    def test_problems_without_scores_reveal_are_hidden(self):
+        hidden = ProblemInstance.objects.create(contest=self.contest, round=self.squ.round, problem=self.squ.problem, short_name="squh")
+        rcontroller = self.contest.controller.ranking_controller()
+        with fake_timezone_now(self.during_results_embargo):
+            self.assertEqual(rcontroller.serialize_ranking("regular#c")["hidden_pi_ids"], {hidden.id})
+            self.assertNotIn("hidden_pi_ids", rcontroller.serialize_ranking("admin#c"))
+            html = rcontroller._render_ranking_page("regular#c", rcontroller.serialize_ranking("regular#c"), 1)
+        self.assertIn("""title="Results will be shown after the round's results date.">?</td>""", html)
+
+    def test_round_tabs(self):
+        self.assertTrue(self.client.login(username="test_user1"))
+        with fake_timezone_now(self.during_results_embargo):
+            response = self.client.get(reverse("default_ranking", kwargs={"contest_id": self.contest.id}))
+        keys = [key for key, _ in response.context["choices"]]
+        self.assertIn(str(self.squ.round_id), keys)
+        self.assertIn(f"{self.squ.round_id}-ai", keys)
+
+    def test_reveal_invalidates_rankings(self):
+        for key in ["regular#c", "regular#c-ai", f"regular#{self.squ.round_id}"]:
+            Ranking.objects.create(contest=self.contest, key=key, needs_recalculation=False)
+        ScoreReveal.objects.create(submission_id=2)
+        self.assertFalse(Ranking.objects.filter(contest=self.contest, needs_recalculation=False).exists())

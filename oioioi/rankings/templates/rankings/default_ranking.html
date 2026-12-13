@@ -14,7 +14,11 @@
                         {% if statement_visible %}
                             {% url 'problem_statement' contest_id=contest.id problem_instance=pi.short_name as link %}
                         {% endif %}
+                        {% if pi.id in hidden_pi_ids %}
+                        <th class="text-end table-secondary" title="{% trans "Results will be shown after the round's results date." %}">
+                        {% else %}
                         <th class="text-end{% if pi.round.is_trial %} trial-round{% endif %}">
+                        {% endif %}
                             {% if statement_visible %}<a href="{{ link }}">{% endif %}
                                 {{ pi.get_short_name_display }}
                             {% if statement_visible %}</a>{% endif %}
@@ -28,7 +32,10 @@
                         <td class="text-end">{{ row.place }}</td>
                         <td class="user-cell">{% public_name row.user %}</td>
                         <td class="text-end sum-cell">{{ row.sum }}</td>
-                        {% for result in row.results %}
+                        {% for result, pi_visibility in row.results|zip:problem_instances %}
+                            {% if pi_visibility.0.id in hidden_pi_ids %}
+                            <td class="text-end table-secondary text-body-tertiary" title="{% trans "Results will be shown after the round's results date." %}">?</td>
+                            {% else %}
                             <td class="text-end{% if result.problem_instance.round.is_trial %} trial-round
                                                  {% else %} {{ result.score|result_color_class }}{% endif %}">
                                 <span data-username="{{ row.user.username }}"
@@ -36,6 +43,7 @@
                                     {{ result.score|default_if_none:'' }}
                                 </span>
                             </td>
+                            {% endif %}
                         {% endfor %}
                     </tr>
                 {% endfor %}

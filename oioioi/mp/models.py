@@ -1,7 +1,9 @@
 from django.db import models
+from django.db.models.signals import post_save
+from django.dispatch import receiver
 from django.utils.translation import gettext_lazy as _
 
-from oioioi.base.utils.deps import check_django_app_dependencies
+from oioioi.base.utils.deps import check_django_app_dependencies, is_django_app_installed
 from oioioi.contests.models import Contest
 from oioioi.oi.models import School
 from oioioi.participants.models import RegistrationModel
@@ -91,3 +93,22 @@ class SubmissionScoreMultiplier(models.Model):
     contest = models.OneToOneField(Contest, verbose_name=_("contest"), on_delete=models.CASCADE)
     multiplier = models.FloatField(_("multiplier"))
     end_date = models.DateTimeField(_("end date"))
+
+
+if is_django_app_installed("oioioi.scoresreveal"):
+    from oioioi.scoresreveal.models import ScoreReveal
+
+    @receiver(post_save, sender=ScoreReveal)
+    def invalidate_rankings_on_score_reveal(sender, instance, **kwargs):
+        """Revealing a score changes the ranking of an MP 2027 contest (see
+        :class:`~oioioi.mp.controllers.MP2027RankingController`), but it isn't
+        a judging event, so nothing else invalidates the ranking.
+        """
+        from oioioi.mp.controllers import MP2027RankingController
+
+        pi = instance.submission.problem_instance
+        if pi.contest is None:
+            return
+        rcontroller = pi.contest.controller.ranking_controller()
+        if isinstance(rcontroller, MP2027RankingController):
+            rcontroller.invalidate_pi(pi)
