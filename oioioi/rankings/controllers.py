@@ -403,6 +403,14 @@ class DefaultRankingController(RankingController):
         context = ContestControllerContext(self.contest, now, False)
         return [(pi, self._is_problem_statement_visible(context, key, pi, now)) for pi in pis]
 
+    def _results_for_ranking(self, key, pis, users):
+        """Returns the results of ``users`` for ``pis`` shown in the ranking for ``key``."""
+        return (
+            UserResultForProblem.objects.filter(problem_instance__in=pis, user__in=users)
+            .prefetch_related("problem_instance__round")
+            .select_related("submission_report", "problem_instance", "problem_instance__contest")
+        )
+
     def serialize_ranking(self, key):
         partial_key = self.get_partial_key(key)
         rounds = list(self._rounds_for_key(key))
@@ -410,11 +418,7 @@ class DefaultRankingController(RankingController):
             self._filter_pis_for_ranking(partial_key, ProblemInstance.objects.filter(round__in=rounds)).select_related("problem").prefetch_related("round")
         )
         users = self.filter_users_for_ranking(key, User.objects.all()).distinct()
-        results = (
-            UserResultForProblem.objects.filter(problem_instance__in=pis, user__in=users)
-            .prefetch_related("problem_instance__round")
-            .select_related("submission_report", "problem_instance", "problem_instance__contest")
-        )
+        results = self._results_for_ranking(key, pis, users)
 
         data = self._get_users_results(pis, results, rounds, users)
         self._assign_places(data, itemgetter("sum"))

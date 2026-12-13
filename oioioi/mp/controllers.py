@@ -1,10 +1,12 @@
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from oioioi.base.utils.deps import is_django_app_installed
 from oioioi.base.utils.query_helpers import Q_always_true
 from oioioi.base.utils.redirect import safe_redirect
-from oioioi.contests.models import RegistrationStatus, Submission, SubmissionReport
+from oioioi.contests.models import RegistrationStatus, Submission, SubmissionReport, UserResultForProblem
 from oioioi.mp.models import MP2027Registration, MPUsesAIPhrase, SubmissionScoreMultiplier
 from oioioi.mp.score import FloatScore
 from oioioi.participants.controllers import ParticipantsController
@@ -243,11 +245,16 @@ class MPRankingController(DefaultRankingController):
             queryset = queryset.filter(id=partial_key).order_by("-start_date")
         for round in queryset:
             times = ccontroller.get_round_times(request, round)
-            if can_see_all or times.public_results_visible(timestamp):
+            if can_see_all or times.public_results_visible(timestamp) or self._is_shown_before_results(round, times, timestamp):
                 yield round
 
+    def _is_shown_before_results(self, round, times, timestamp):
+        """Whether participants see the round in the ranking before its results are public."""
+        return False
+
     def _filter_pis_for_ranking(self, partial_key, queryset):
-        return queryset.order_by("-round__start_date")
+        # Newest rounds first; within a round, the same order as on the problems list.
+        return queryset.order_by("-round__start_date", "round__name", "short_name")
 
     def _allow_zero_score(self):
         return False
@@ -295,6 +302,84 @@ class MP2027RankingController(MPRankingController):
         if self._is_ai_key(key):
             return queryset.filter(id__in=ai_users)
         return queryset.exclude(id__in=ai_users)
+
+    # Ranking of revealed scores.
+    #
+    # Before a round's results are public, participants see in the ranking
+    # the problems of the round that have scores reveal, scored only by
+    # the submissions whose score their authors have revealed (or which were
+    # revealed automatically), so the ranking never shows more than the
+    # authors themselves could see. The other problems of the round are
+    # shown without results. Admins' and observers' rankings are unchanged.
+
+    def _is_shown_before_results(self, round, times, timestamp):
+        return (
+            is_django_app_installed("oioioi.scoresreveal")
+            and not times.is_future(timestamp)
+            and round.probleminstance_set.filter(scores_reveal_config__isnull=False).exists()
+        )
+
+    def _is_before_results(self, key, pi):
+        """Whether ``pi`` is in a round whose results ``key``'s ranking doesn't show yet."""
+        if self._key_permission(key) != "regular":
+            return False
+        return not self.contest.controller.get_round_times(None, pi.round).public_results_visible(timezone.now())
+
+    # Problems before results appear only in rounds shown by _is_shown_before_results,
+    # so scoresreveal is installed whenever they do.
+
+    def _results_for_ranking(self, key, pis, users):
+        before_results = [pi for pi in pis if self._is_before_results(key, pi)]
+        if not before_results:
+            return super()._results_for_ranking(key, pis, users)
+        from oioioi.scoresreveal.utils import has_scores_reveal
+
+        published = [pi for pi in pis if pi not in before_results]
+        revealed = [pi for pi in before_results if has_scores_reveal(pi)]
+        return list(super()._results_for_ranking(key, published, users)) + self._revealed_results(revealed, users)
+
+    def serialize_ranking(self, key):
+        data = super().serialize_ranking(key)
+        before_results = [pi for pi, _ in data["problem_instances"] if self._is_before_results(key, pi)]
+        if before_results:
+            from oioioi.scoresreveal.utils import has_scores_reveal
+
+            data["hidden_pi_ids"] = {pi.id for pi in before_results if not has_scores_reveal(pi)}
+        return data
+
+    def _revealed_results(self, pis, users):
+        """For every user and problem in ``pis``, an unsaved :class:`UserResultForProblem`
+        with the best score among the user's submissions whose score is revealed.
+        """
+        from oioioi.scoresreveal.utils import is_revealed
+
+        ccontroller = self.contest.controller
+        submissions = (
+            Submission.objects.filter(problem_instance__in=pis, user__in=users, kind="NORMAL", score__isnull=False)
+            .select_related("problem_instance__round", "problem_instance__scores_reveal_config", "revealed")
+            .order_by("date")
+        )
+        best = {}
+        for submission in submissions:
+            if not (is_revealed(submission) or ccontroller.is_score_auto_revealed(None, submission)):
+                continue
+            current = best.get((submission.user_id, submission.problem_instance_id))
+            if current is None or submission.score > current.score:
+                best[(submission.user_id, submission.problem_instance_id)] = submission
+
+        reports = {
+            report.submission_id: report for report in SubmissionReport.objects.filter(submission__in=list(best.values()), status="ACTIVE", kind="NORMAL")
+        }
+        return [
+            UserResultForProblem(
+                user_id=submission.user_id,
+                problem_instance=submission.problem_instance,
+                score=FloatScore(submission.score.value),
+                status=submission.status,
+                submission_report=reports.get(submission.id),
+            )
+            for submission in best.values()
+        ]
 
 
 class MP2024ContestController(MPContestController):
