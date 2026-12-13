@@ -31,6 +31,9 @@ $oioioi-navbar-avatar-size: 25px !default;
 $oioioi-navbar-time-changed-background: darken($primary, 20%) !default;
 $oioioi-navbar-user-changed-background: darken($danger, 20%) !default;
 
+// Breakpoint at which admin badges get shrunk to save some space
+$oioioi-navbar-badge-lg-width: 80px !default;
+
 // Upper limits of the fixed-size texts, beyond which they are cut with an ellipsis. The brand
 // limit is a string, because libsass cannot evaluate `min()` with mixed units.
 $oioioi-navbar-brand-max-width: unquote("min(30%, 16rem)") !default;
@@ -226,6 +229,19 @@ body {
 
     .badge-short {
       display: inline;
+    }
+  }
+}
+
+// Large screens
+// * Badges get shrunk
+@include media-breakpoint-down(xl) {
+  .oioioi-navbar,
+  .oioioi-navbar > .oioioi-navbar__extra,
+  .oioioi-navbar__menu-uncollapsed {
+    > a > .badge,
+    .dropdown > a > .badge {
+      max-width: $oioioi-navbar-badge-lg-width;
     }
   }
 }
