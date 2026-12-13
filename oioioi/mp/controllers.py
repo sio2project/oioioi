@@ -320,13 +320,14 @@ class MP2027RankingController(MPRankingController):
         )
 
     def _is_before_results(self, key, pi):
-        """Whether ``pi`` is in a round whose results ``key``'s ranking doesn't show yet."""
+        """Whether ``pi`` is in a round whose results ``key``'s ranking doesn't show yet.
+
+        Such rounds are shown only by :meth:`_is_shown_before_results`, so whenever this is true,
+        scoresreveal is installed and can be imported.
+        """
         if self._key_permission(key) != "regular":
             return False
         return not self.contest.controller.get_round_times(None, pi.round).public_results_visible(timezone.now())
-
-    # Problems before results appear only in rounds shown by _is_shown_before_results,
-    # so scoresreveal is installed whenever they do.
 
     def _results_for_ranking(self, key, pis, users):
         before_results = [pi for pi in pis if self._is_before_results(key, pi)]
