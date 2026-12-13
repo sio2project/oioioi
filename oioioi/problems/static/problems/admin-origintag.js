@@ -62,7 +62,7 @@ $(document).ready(function() {
     // Based on: https://stackoverflow.com/a/33937138
 
     function triggerChangeOnField(win) {
-        const name = windowname_to_id(win.name);
+        const name = win.name.replace(/__\d+$/, '');
         const elem = document.getElementById(name);
         $(elem).change();
     }

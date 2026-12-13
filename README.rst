@@ -131,6 +131,14 @@ If you want to check all files, not just the modified ones, you can run::
 
      pre-commit run --all-files
 
+.. _eslint: https://eslint.org/
+
+Javascript is linted with `eslint`_.
+
+To lint Javascript code, run::
+
+    ./easy_toolbox.py eslint
+
 Creating mock data (for development)
 ~~~~~~~~~~~~~~~~~~~~~~~
 
