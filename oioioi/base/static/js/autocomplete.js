@@ -8,6 +8,7 @@ export class Autocomplete {
         this.onSelect = options.onSelect || null;
         this.autoSelect = Boolean(options.autoSelect);
         this.fitToElement = Boolean(options.fitToElement);
+        this.separator = options.separator === undefined ? "category" : options.separator;
 
         this.items = [];
         this.activeIndex = -1;
@@ -112,6 +113,14 @@ export class Autocomplete {
         return item && typeof item.name === "string" ? item.name : String(item ?? "");
     }
 
+    _itemCategory(item) {
+        if (!this.separator || !item || typeof item !== "object") {
+            return null;
+        }
+        const category = item[this.separator];
+        return typeof category === "string" && category.length > 0 ? category : null;
+    }
+
     _positionMenu() {
         this.menu.style.top = `${this.input.offsetTop + this.input.offsetHeight}px`;
         this.menu.style.left = `${this.input.offsetLeft}px`;
@@ -125,7 +134,28 @@ export class Autocomplete {
         this.items = sliced;
         this.menu.replaceChildren();
 
+        let prevCategory = null;
         sliced.forEach((item, index) => {
+            const category = this._itemCategory(item);
+            if (index > 0 && category !== prevCategory) {
+                const dividerLi = document.createElement("li");
+                dividerLi.setAttribute("role", "presentation");
+                const divider = document.createElement("hr");
+                divider.className = "dropdown-divider";
+                dividerLi.appendChild(divider);
+                this.menu.appendChild(dividerLi);
+            }
+            if (category !== null && (index === 0 || category !== prevCategory)) {
+                const headerLi = document.createElement("li");
+                headerLi.setAttribute("role", "presentation");
+                const header = document.createElement("h6");
+                header.className = "dropdown-header";
+                header.textContent = category;
+                headerLi.appendChild(header);
+                this.menu.appendChild(headerLi);
+            }
+            prevCategory = category;
+
             const li = document.createElement("li");
             const button = document.createElement("button");
             button.type = "button";

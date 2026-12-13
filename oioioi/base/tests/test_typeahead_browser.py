@@ -177,10 +177,13 @@ class TestContestHintsTypeahead(TypeaheadBrowserTestCase):
         self.type_query(page, "#filter_input", "A", wait_for_hints=False)
         self.assert_dropdown_hidden(page, "#filter_input")
 
-        # 2+ characters show non-archived matching contests.
+        # 2+ characters show non-archived matching contests (uncategorized, so no headers or dividers).
         self.type_query(page, "#filter_input", "AA")
         hints = self.wait_for_hints(page, "#filter_input")
         self.assertCountEqual(hints, ["AAAcontest", "AA contest"])
+        menu = self.dropdown_menu(page, "#filter_input")
+        self.assertEqual(menu.locator(".dropdown-header").count(), 0)
+        self.assertEqual(menu.locator(".dropdown-divider").count(), 0)
 
         # Escape closes the dropdown without clearing the input.
         page.locator("#filter_input").press("Escape")
@@ -432,4 +435,44 @@ class TestProblemsetTagSelectionTypeahead(TypeaheadBrowserTestCase):
         self.assertEqual(query_params.get("origin"), ["pa", "pa_2011", "pa_r1"])
         self.assertTrue(page.locator("td", has_text="Potagowany").is_visible())
         self.assertEqual(page.locator("td", has_text="Zadanko").count(), 0)
+        self.assertNoPageErrors()
+
+    def test_category_headers_dividers_and_keyboard_navigation(self):
+        """Mixed-category hints render Bootstrap 5 headers and dividers while keyboard navigation skips them."""
+        page = self.open(reverse("problemset_main"))
+
+        # "po" matches "Potagowany" (Problems), "Longest common increasing subsequence" (Algorithm Tags),
+        # and "Potyczki Algorytmiczne" + its categories (Origin Tags).
+        self.type_query(page, "#problemsite_search", "po")
+        hints = self.wait_for_hints(page, "#problemsite_search")
+        self.assertEqual(
+            hints,
+            [
+                "Potagowany",
+                "Longest common increasing subsequence",
+                "Potyczki Algorytmiczne",
+                "Potyczki Algorytmiczne - Year",
+                "Potyczki Algorytmiczne - Round",
+            ],
+        )
+
+        menu = self.dropdown_menu(page, "#problemsite_search")
+        headers = [text.strip() for text in menu.locator(".dropdown-header:visible").all_inner_texts()]
+        self.assertEqual(headers, ["Problems", "Algorithm Tags", "Origin Tags"])
+        self.assertEqual(menu.locator(".dropdown-divider:visible").count(), 2)
+
+        # Pressing ArrowDown twice moves from "Potagowany" directly across the divider/header
+        # to "Longest common increasing subsequence", and Enter selects it.
+        search_input = page.locator("#problemsite_search")
+        search_input.press("ArrowDown")
+        self.assertEqual(menu.locator(".dropdown-item.active").inner_text().strip(), "Potagowany")
+        search_input.press("ArrowDown")
+        self.assertEqual(
+            menu.locator(".dropdown-item.active").inner_text().strip(),
+            "Longest common increasing subsequence",
+        )
+        search_input.press("Enter")
+
+        self.assertEqual(self._active_tags(page), [["algorithm", "lcis", "lcis"]])
+        self.assert_dropdown_hidden(page, "#problemsite_search")
         self.assertNoPageErrors()
