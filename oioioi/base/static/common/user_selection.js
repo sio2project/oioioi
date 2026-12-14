@@ -5,11 +5,7 @@ function init_user_selection(id, num_hints) {
             return;
         }
         new Autocomplete(input, {
-            source: (query) => {
-                const url = new URL(input.dataset.hintsUrl, window.location.origin);
-                url.searchParams.set("substr", query);
-                return fetch(url).then((response) => response.json());
-            },
+            source: (query) => Autocomplete.fetchHints(input.dataset.hintsUrl, {substr: query}),
             items: num_hints,
             minLength: 2,
         });

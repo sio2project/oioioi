@@ -6,11 +6,7 @@ function init_search_selection(id) {
         }
 
         new Autocomplete(input, {
-            source: (query) => {
-                const url = new URL(input.dataset.hintsUrl, window.location.origin);
-                url.searchParams.set("q", query);
-                return fetch(url).then((response) => response.json());
-            },
+            source: (query) => Autocomplete.fetchHints(input.dataset.hintsUrl, {q: query}),
             minLength: 2,
             fitToElement: true,
             autoSelect: false,

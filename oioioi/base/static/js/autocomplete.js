@@ -37,6 +37,24 @@ export class Autocomplete {
         this.menu.addEventListener("mousedown", this._onMenuMouseDown);
     }
 
+    /**
+     * Fetches JSON hints from ``baseUrl`` with ``params`` as the query string.
+     * Sends ``X-Requested-With`` like jQuery did, so that ``is_ajax()`` works on the server,
+     * and rejects on non-2xx responses.
+     */
+    static fetchHints(baseUrl, params = {}) {
+        const url = new URL(baseUrl, window.location.origin);
+        Object.entries(params).forEach(([key, value]) => {
+            url.searchParams.set(key, value);
+        });
+        return fetch(url, {headers: {"X-Requested-With": "XMLHttpRequest"}}).then((response) => {
+            if (!response.ok) {
+                throw new Error(`Hints request failed with status ${response.status}`);
+            }
+            return response.json();
+        });
+    }
+
     setSource(fn) {
         this.source = fn;
     }

@@ -15,14 +15,6 @@ function add_search_tag(parent_node, key, value, text) {
     return node;
 }
 
-function fetch_hints(baseUrl, params) {
-    const url = new URL(baseUrl, window.location.origin);
-    Object.entries(params).forEach(([key, value]) => {
-        url.searchParams.set(key, value);
-    });
-    return fetch(url).then((response) => response.json());
-}
-
 function make_source_function(
     result, autocomplete, source_default, input, hintsUrl, category = ''
 ) {
@@ -32,7 +24,7 @@ function make_source_function(
             autocomplete.setSource(source_default);
             return source_default(query);
         }
-        return fetch_hints(input.dataset[hintsUrl], {category: category, q: query});
+        return Autocomplete.fetchHints(input.dataset[hintsUrl], {category: category, q: query});
     };
 }
 
@@ -57,7 +49,7 @@ function init_search_selection(id) {
 
         // The default source - returns hints for all tags and problems.
         const source_default = function(query) {
-            return fetch_hints(input.dataset.hintsUrl, {q: query});
+            return Autocomplete.fetchHints(input.dataset.hintsUrl, {q: query});
         };
 
         const autocomplete = new Autocomplete(input, {
