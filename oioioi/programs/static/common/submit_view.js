@@ -23,6 +23,8 @@ function guessProblemInstanceId(filename) {
     for (const option of $('#id_problem_instance_id option')) {
         if (option.value === '' || !option.text.includes(problem))
             continue;
+        // A second match makes the file name ambiguous, so select nothing
+        // (same as parse_problem on the server).
         if (problemInstanceId !== null)
             return null;
         problemInstanceId = option.value;
