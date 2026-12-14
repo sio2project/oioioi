@@ -44,7 +44,6 @@ export class Autocomplete {
     async lookup() {
         const query = this.input.value;
         if (query.length < this.minLength) {
-            this._requestId++;
             this.hide();
             return;
         }
@@ -54,6 +53,9 @@ export class Autocomplete {
         try {
             results = await this.source(query);
         } catch {
+            if (requestId === this._requestId) {
+                this.hide();
+            }
             return;
         }
 
@@ -80,6 +82,8 @@ export class Autocomplete {
     }
 
     hide() {
+        // Invalidate pending requests, so that a late response doesn't reopen the menu.
+        this._requestId++;
         this.menu.classList.remove("show");
         this.menu.remove();
         this.shown = false;
