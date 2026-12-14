@@ -817,7 +817,7 @@ def task_archive_tag_view(request, origin_tag):
             raise Http404
 
     problems = (
-        origin_tag.problems.all()
+        origin_tag.problems.filter(visibility=Problem.VISIBILITY_PUBLIC)
         .select_related("problemsite", "main_problem_instance")
         .prefetch_related("origininfovalue_set__localizations", "origininfovalue_set__category", "names")
     )
@@ -1213,7 +1213,7 @@ def download_problem_package_file_view(request, package_id, file_name):
         if not os.path.realpath(filepath).startswith(os.path.realpath(dir_path) + os.sep):
             raise Http404
         if os.path.isfile(filepath):
-            return stream_file(File(open(filepath)), os.path.basename(os.path.normpath(file_name)))
+            return stream_file(File(open(filepath, "rb")), os.path.basename(os.path.normpath(file_name)))
         raise Http404
     finally:
         shutil.rmtree(dir_path)

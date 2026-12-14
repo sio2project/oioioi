@@ -22,7 +22,6 @@ function init_search_selection(id) {
                 return true;
             },
             updater: function(item) {
-                const typeahead = input.data('typeahead');
                 let result = item.search_name || item.name;
 
                 return result;

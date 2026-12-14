@@ -226,6 +226,7 @@ TEMPLATES = [
 ]
 
 MIDDLEWARE = (
+    'oioioi.base.middleware.HealthCheckMiddleware',
     'debug_toolbar.middleware.DebugToolbarMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'oioioi.base.middleware.TimestampingMiddleware',
@@ -926,6 +927,11 @@ ARCHIVE_USERCONTESTS = False
 # and will not be listed on the main page.
 # Changing this setting is reversible.
 HIDE_USERCONTESTS = False
+
+# Allows `manage.py anonymize`, which irreversibly replaces personal data in
+# the database. Set it only in settings of a disposable copy of the database
+# (e.g. a staging instance restored from a production dump).
+ANONYMIZATION_ALLOWED = False
 
 FORUM_PAGE_SIZE = 15
 FORUM_THREADS_PER_PAGE = 30

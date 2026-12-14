@@ -1,11 +1,13 @@
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from oioioi.base.utils.deps import is_django_app_installed
 from oioioi.base.utils.query_helpers import Q_always_true
 from oioioi.base.utils.redirect import safe_redirect
-from oioioi.contests.models import RegistrationStatus, Submission, SubmissionReport
-from oioioi.mp.models import MPRegistration, SubmissionScoreMultiplier
+from oioioi.contests.models import RegistrationStatus, Submission, SubmissionReport, UserResultForProblem
+from oioioi.mp.models import MP2027Registration, MPUsesAIPhrase, SubmissionScoreMultiplier
 from oioioi.mp.score import FloatScore
 from oioioi.participants.controllers import ParticipantsController
 from oioioi.participants.models import Participant
@@ -92,7 +94,7 @@ class MPRegistrationController(ParticipantsController):
         return super().mixins_for_admin() + (TermsAcceptedPhraseAdminMixin,)
 
     def can_change_terms_accepted_phrase(self, request):
-        return not MPRegistration.objects.filter(participant__contest=request.contest).exists()
+        return not self.get_model_class().objects.filter(participant__contest=request.contest).exists()
 
 
 class MP2025RegistrationController(MPRegistrationController):
@@ -101,6 +103,46 @@ class MP2025RegistrationController(MPRegistrationController):
         from oioioi.mp.forms import MP2025RegistrationForm
 
         return MP2025RegistrationForm
+
+    @property
+    def participant_admin(self):
+        from oioioi.mp.admin import MP2025RegistrationParticipantAdmin
+
+        return MP2025RegistrationParticipantAdmin
+
+
+class MP2027RegistrationController(MP2025RegistrationController):
+    @property
+    def form_class(self):
+        from oioioi.mp.forms import MP2027RegistrationForm
+
+        return MP2027RegistrationForm
+
+    @property
+    def participant_admin(self):
+        from oioioi.mp.admin import MP2027RegistrationParticipantAdmin
+
+        return MP2027RegistrationParticipantAdmin
+
+    # The AI declaration must not change, so participants can't deregister and register again.
+    def can_unregister(self, request, participant):
+        return False
+
+    def get_uses_ai_phrase(self):
+        try:
+            return self.contest.mp_uses_ai_phrase
+        except MPUsesAIPhrase.DoesNotExist:
+            return None
+
+    def get_form(self, request, participant=None):
+        form = super().get_form(request, participant)
+        form.set_uses_ai_texts(self.get_uses_ai_phrase())
+        return form
+
+    def mixins_for_admin(self):
+        from oioioi.mp.admin import MPUsesAIPhraseAdminMixin
+
+        return super().mixins_for_admin() + (MPUsesAIPhraseAdminMixin,)
 
 
 class MPContestController(ProgrammingContestController):
@@ -203,14 +245,142 @@ class MPRankingController(DefaultRankingController):
             queryset = queryset.filter(id=partial_key).order_by("-start_date")
         for round in queryset:
             times = ccontroller.get_round_times(request, round)
-            if can_see_all or times.public_results_visible(timestamp):
+            if can_see_all or times.public_results_visible(timestamp) or self._is_shown_before_results(round, times, timestamp):
                 yield round
 
+    def _is_shown_before_results(self, round, times, timestamp):
+        """Whether participants see the round in the ranking before its results are public."""
+        return False
+
     def _filter_pis_for_ranking(self, partial_key, queryset):
-        return queryset.order_by("-round__start_date")
+        # Newest rounds first; within a round, the same order as on the problems list.
+        return queryset.order_by("-round__start_date", "round__name", "short_name")
 
     def _allow_zero_score(self):
         return False
+
+
+AI_RANKING_SUFFIX = "-ai"
+
+
+class MP2027RankingController(MPRankingController):
+    """Every ranking leaves out participants who declared using AI, except
+    the rankings whose key ends with ``AI_RANKING_SUFFIX``, which show only them.
+    Every ranking has such an AI version.
+    """
+
+    description = _("MP style ranking with an AI ranking")
+
+    def _is_ai_key(self, key):
+        return self.get_partial_key(key).endswith(AI_RANKING_SUFFIX)
+
+    def _without_ai_suffix(self, key):
+        """Removes ``AI_RANKING_SUFFIX`` (if present) from the full key to let parent classes handle it."""
+        if not self._is_ai_key(key):
+            return key
+        return self.replace_partial_key(key, self.get_partial_key(key).removesuffix(AI_RANKING_SUFFIX))
+
+    def _rounds_for_key(self, key):
+        return super()._rounds_for_key(self._without_ai_suffix(key))
+
+    def _with_ai_keys(self, partial_keys):
+        """Adds ``AI_RANKING_SUFFIX`` to every partial key which doesn't end with it already."""
+        return partial_keys + [key + AI_RANKING_SUFFIX for key in partial_keys if not key.endswith(AI_RANKING_SUFFIX)]
+
+    def partial_keys_for_probleminstance(self, pi):
+        return self._with_ai_keys(super().partial_keys_for_probleminstance(pi))
+
+    def available_rankings(self, request):
+        rankings = super().available_rankings(request)
+        no_ai = list(rankings)
+        ai = [(key + AI_RANKING_SUFFIX, _("%(name)s (AI)") % {"name": name}) for key, name in rankings]
+        return no_ai + ai
+
+    def filter_users_for_ranking(self, key, queryset):
+        queryset = super().filter_users_for_ranking(self._without_ai_suffix(key), queryset)
+        ai_users = MP2027Registration.objects.filter(participant__contest=self.contest, uses_ai=True).values("participant__user_id")
+        if self._is_ai_key(key):
+            return queryset.filter(id__in=ai_users)
+        return queryset.exclude(id__in=ai_users)
+
+    # Ranking of revealed scores.
+    #
+    # Before a round's results are public, participants see in the ranking
+    # the problems of the round that have scores reveal, scored only by
+    # the submissions whose score their authors have revealed (or which were
+    # revealed automatically), so the ranking never shows more than the
+    # authors themselves could see. The other problems of the round are
+    # shown without results. Admins' and observers' rankings are unchanged.
+
+    def _is_shown_before_results(self, round, times, timestamp):
+        return (
+            is_django_app_installed("oioioi.scoresreveal")
+            and not times.is_future(timestamp)
+            and round.probleminstance_set.filter(scores_reveal_config__isnull=False).exists()
+        )
+
+    def _is_before_results(self, key, pi):
+        """Whether ``pi`` is in a round whose results ``key``'s ranking doesn't show yet.
+
+        Such rounds are shown only by :meth:`_is_shown_before_results`, so whenever this is true,
+        scoresreveal is installed and can be imported.
+        """
+        if self._key_permission(key) != "regular":
+            return False
+        return not self.contest.controller.get_round_times(None, pi.round).public_results_visible(timezone.now())
+
+    def _results_for_ranking(self, key, pis, users):
+        before_results = [pi for pi in pis if self._is_before_results(key, pi)]
+        if not before_results:
+            return super()._results_for_ranking(key, pis, users)
+        from oioioi.scoresreveal.utils import has_scores_reveal
+
+        published = [pi for pi in pis if pi not in before_results]
+        revealed = [pi for pi in before_results if has_scores_reveal(pi)]
+        return list(super()._results_for_ranking(key, published, users)) + self._revealed_results(revealed, users)
+
+    def serialize_ranking(self, key):
+        data = super().serialize_ranking(key)
+        before_results = [pi for pi, _ in data["problem_instances"] if self._is_before_results(key, pi)]
+        if before_results:
+            from oioioi.scoresreveal.utils import has_scores_reveal
+
+            data["hidden_pi_ids"] = {pi.id for pi in before_results if not has_scores_reveal(pi)}
+        return data
+
+    def _revealed_results(self, pis, users):
+        """For every user and problem in ``pis``, an unsaved :class:`UserResultForProblem`
+        with the best score among the user's submissions whose score is revealed.
+        """
+        from oioioi.scoresreveal.utils import is_revealed
+
+        ccontroller = self.contest.controller
+        submissions = (
+            Submission.objects.filter(problem_instance__in=pis, user__in=users, kind="NORMAL", score__isnull=False)
+            .select_related("problem_instance__round", "problem_instance__scores_reveal_config", "revealed")
+            .order_by("date")
+        )
+        best = {}
+        for submission in submissions:
+            if not (is_revealed(submission) or ccontroller.is_score_auto_revealed(None, submission)):
+                continue
+            current = best.get((submission.user_id, submission.problem_instance_id))
+            if current is None or submission.score > current.score:
+                best[(submission.user_id, submission.problem_instance_id)] = submission
+
+        reports = {
+            report.submission_id: report for report in SubmissionReport.objects.filter(submission__in=list(best.values()), status="ACTIVE", kind="NORMAL")
+        }
+        return [
+            UserResultForProblem(
+                user_id=submission.user_id,
+                problem_instance=submission.problem_instance,
+                score=FloatScore(submission.score.value),
+                status=submission.status,
+                submission_report=reports.get(submission.id),
+            )
+            for submission in best.values()
+        ]
 
 
 class MP2024ContestController(MPContestController):
@@ -278,3 +448,13 @@ class MP2025ContestController(MP2024ContestController):
 
     def registration_controller(self):
         return MP2025RegistrationController(self.contest)
+
+
+class MP2027ContestController(MP2025ContestController):
+    description = _("Master of Programming 2027")
+
+    def registration_controller(self):
+        return MP2027RegistrationController(self.contest)
+
+    def ranking_controller(self):
+        return MP2027RankingController(self.contest)
