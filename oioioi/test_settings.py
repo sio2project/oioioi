@@ -131,3 +131,10 @@ LOGGING['loggers']['django.db.backends.schema'] = {
 REST_FRAMEWORK['DEFAULT_AUTHENTICATION_CLASSES'] += (
     'oioioi.oauth.authentication.ActiveUserOAuth2Authentication',
 )
+
+# The toolbar never shows up in tests (DEBUG is False). Its AppConfig.ready()
+# calls settings.MIGRATION_MODULES.setdefault(), which pytest-django's
+# --nomigrations replaces with an object that has no setdefault(), so any test
+# that re-populates the app registry (modify_settings(INSTALLED_APPS=...)) fails.
+INSTALLED_APPS = tuple(app for app in INSTALLED_APPS if app != 'debug_toolbar')
+MIDDLEWARE = tuple(m for m in MIDDLEWARE if m != 'debug_toolbar.middleware.DebugToolbarMiddleware')
