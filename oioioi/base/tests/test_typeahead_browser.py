@@ -6,10 +6,9 @@ Covers all three call sites:
 3. ``oioioi/problems/static/common/tag_selection.js`` (``init_search_selection`` on ``/problemset/``)
 
 Run with ``./easy_toolbox.py exec ../oioioi/test.sh -m browser oioioi/base/tests/test_typeahead_browser.py``.
-Set ``OIOIOI_SCREENSHOT_DIR`` as an optional debug flag to save step-by-step screenshots.
 """
 
-import os
+import re
 from urllib.parse import parse_qs, urlparse
 
 from django.test.utils import override_settings
@@ -35,23 +34,12 @@ class TypeaheadBrowserTestCase(StyledBrowserTestCase):
     def setUp(self):
         super().setUp()
         self.page_errors = []
-        self._debug_step = 0
-        self._last_page = None
-
-    def _debug_screenshot(self, page, label):
-        """Saves a step screenshot only when ``OIOIOI_SCREENSHOT_DIR`` is set for debugging."""
-        directory = os.environ.get("OIOIOI_SCREENSHOT_DIR")
-        if directory and page is not None:
-            self._debug_step += 1
-            path = os.path.join(directory, f"{self._testMethodName}-{self._debug_step:02d}-{label}.png")
-            page.screenshot(path=path, full_page=True)
 
     def open(self, url, username=None, viewport=VIEWPORT):
         """Opens ``url`` in a new browser context and records any JS or console errors."""
         context = self.new_browser_context(username, viewport=viewport)
         self.addCleanup(context.close)
         page = context.new_page()
-        self._last_page = page
         page.on("pageerror", lambda exc: self.page_errors.append(f"uncaught exception on {url}: {exc}"))
         page.on(
             "console",
@@ -63,7 +51,6 @@ class TypeaheadBrowserTestCase(StyledBrowserTestCase):
         return page
 
     def assertNoPageErrors(self):
-        self._debug_screenshot(self._last_page, "end")
         self.assertEqual(self.page_errors, [])
 
     def dropdown_menu(self, page, input_selector):
@@ -72,7 +59,31 @@ class TypeaheadBrowserTestCase(StyledBrowserTestCase):
 
     def dropdown_items(self, page, input_selector):
         """Returns a locator for visible option items in the typeahead dropdown."""
-        return self.dropdown_menu(page, input_selector).locator(".dropdown-item:visible, li:visible a")
+        return self.dropdown_menu(page, input_selector).locator(".dropdown-item:visible")
+
+    def dropdown_headers(self, page, input_selector):
+        """Returns a locator for visible category headers in the typeahead dropdown."""
+        return self.dropdown_menu(page, input_selector).locator(".dropdown-header:visible")
+
+    def dropdown_dividers(self, page, input_selector):
+        """Returns a locator for visible category dividers in the typeahead dropdown."""
+        return self.dropdown_menu(page, input_selector).locator(".dropdown-divider:visible")
+
+    def dropdown_entries(self, page, input_selector):
+        """Returns ``[kind, text]`` pairs (``header``, ``divider``, ``item``) for all entries in the dropdown menu."""
+        menu = self.dropdown_menu(page, input_selector)
+        menu.wait_for(state="visible")
+        return menu.locator("> li").evaluate_all(
+            """nodes => nodes.map(li => {
+                if (li.matches('.dropdown-divider') || li.querySelector('.dropdown-divider')) {
+                    return ['divider', ''];
+                }
+                if (li.matches('.dropdown-header') || li.querySelector('.dropdown-header')) {
+                    return ['header', li.textContent.trim()];
+                }
+                return ['item', li.textContent.trim()];
+            })"""
+        )
 
     def type_query(self, page, input_selector, query, wait_for_hints=True):
         """Focuses ``input_selector``, enters ``query``, and optionally waits for the hints AJAX response."""
@@ -90,7 +101,6 @@ class TypeaheadBrowserTestCase(StyledBrowserTestCase):
         """Waits until the dropdown menu for ``input_selector`` is visible and returns its item texts."""
         menu = self.dropdown_menu(page, input_selector)
         menu.wait_for(state="visible")
-        self._debug_screenshot(page, "hints")
         items = self.dropdown_items(page, input_selector)
         return [text.strip() for text in items.all_inner_texts()]
 
@@ -104,10 +114,9 @@ class TypeaheadBrowserTestCase(StyledBrowserTestCase):
         """Clicks the visible dropdown item whose text matches ``text``."""
         menu = self.dropdown_menu(page, input_selector)
         menu.wait_for(state="visible")
-        item = menu.get_by_text(text, exact=True).first
+        item = self.dropdown_items(page, input_selector).filter(has_text=re.compile(rf"^\s*{re.escape(text)}\s*$")).first
         item.hover()
         item.click()
-        self._debug_screenshot(page, "selected")
 
 
 class TestUserSelectionTypeahead(TypeaheadBrowserTestCase):
@@ -181,16 +190,15 @@ class TestContestHintsTypeahead(TypeaheadBrowserTestCase):
         self.type_query(page, "#filter_input", "AA")
         hints = self.wait_for_hints(page, "#filter_input")
         self.assertCountEqual(hints, ["AAAcontest", "AA contest"])
-        menu = self.dropdown_menu(page, "#filter_input")
-        self.assertEqual(menu.locator(".dropdown-header").count(), 0)
-        self.assertEqual(menu.locator(".dropdown-divider").count(), 0)
+        self.assertEqual(self.dropdown_headers(page, "#filter_input").count(), 0)
+        self.assertEqual(self.dropdown_dividers(page, "#filter_input").count(), 0)
 
         # Escape closes the dropdown without clearing the input.
         page.locator("#filter_input").press("Escape")
         self.assert_dropdown_hidden(page, "#filter_input")
         self.assertEqual(page.input_value("#filter_input"), "AA")
 
-        # Backspacing to empty hides the dropdown (matcher returns false on empty input).
+        # Backspacing to empty hides the dropdown.
         self.type_query(page, "#filter_input", "", wait_for_hints=False)
         self.assert_dropdown_hidden(page, "#filter_input")
 
@@ -210,12 +218,9 @@ class TestContestHintsTypeahead(TypeaheadBrowserTestCase):
         self.type_query(page, "#filter_input", "AA")
         self.wait_for_hints(page, "#filter_input")
 
-        page.locator("#filter_input").press("Enter")
         expected_url = reverse("filter_contests", kwargs={"filter_value": "AA"})
-        if urlparse(page.url).path != expected_url:
-            self.assertEqual(page.input_value("#filter_input"), "AA")
-            with page.expect_navigation():
-                page.locator("#filter_form button[type=submit]").click()
+        with page.expect_navigation():
+            page.locator("#filter_input").press("Enter")
         self.assertEqual(urlparse(page.url).path, expected_url)
         self.assertNoPageErrors()
 
@@ -437,32 +442,50 @@ class TestProblemsetTagSelectionTypeahead(TypeaheadBrowserTestCase):
         self.assertEqual(page.locator("td", has_text="Zadanko").count(), 0)
         self.assertNoPageErrors()
 
-    def test_category_headers_dividers_and_keyboard_navigation(self):
-        """Mixed-category hints render Bootstrap 5 headers and dividers while keyboard navigation skips them."""
+    def test_category_separators_and_keyboard_navigation(self):
+        """Categorized problemset hints render headers and dividers; keyboard navigation skips them."""
         page = self.open(reverse("problemset_main"))
 
-        # "po" matches "Potagowany" (Problems), "Longest common increasing subsequence" (Algorithm Tags),
-        # and "Potyczki Algorytmiczne" + its categories (Origin Tags).
-        self.type_query(page, "#problemsite_search", "po")
-        hints = self.wait_for_hints(page, "#problemsite_search")
+        # Single category ("dp" -> only "Algorithm Tags"): 1 visible header, 0 dividers.
+        self.type_query(page, "#problemsite_search", "dp")
+        self.wait_for_hints(page, "#problemsite_search")
         self.assertEqual(
-            hints,
+            self.dropdown_entries(page, "#problemsite_search"),
             [
-                "Potagowany",
-                "Longest common increasing subsequence",
-                "Potyczki Algorytmiczne",
-                "Potyczki Algorytmiczne - Year",
-                "Potyczki Algorytmiczne - Round",
+                ["header", "Algorithm Tags"],
+                ["item", "Dynamic programming"],
+            ],
+        )
+        self.assertEqual(self.dropdown_dividers(page, "#problemsite_search").count(), 0)
+
+        # Multiple categories ("po" -> "Problems", "Algorithm Tags", "Origin Tags"):
+        # 3 visible headers separated by 2 visible dividers, with no divider within the same category.
+        self.type_query(page, "#problemsite_search", "po")
+        self.wait_for_hints(page, "#problemsite_search")
+        self.assertEqual(
+            [text.strip() for text in self.dropdown_headers(page, "#problemsite_search").all_inner_texts()],
+            ["Problems", "Algorithm Tags", "Origin Tags"],
+        )
+        self.assertEqual(self.dropdown_dividers(page, "#problemsite_search").count(), 2)
+        self.assertEqual(
+            self.dropdown_entries(page, "#problemsite_search"),
+            [
+                ["header", "Problems"],
+                ["item", "Potagowany"],
+                ["divider", ""],
+                ["header", "Algorithm Tags"],
+                ["item", "Longest common increasing subsequence"],
+                ["divider", ""],
+                ["header", "Origin Tags"],
+                ["item", "Potyczki Algorytmiczne"],
+                ["item", "Potyczki Algorytmiczne - Year"],
+                ["item", "Potyczki Algorytmiczne - Round"],
             ],
         )
 
-        menu = self.dropdown_menu(page, "#problemsite_search")
-        headers = [text.strip() for text in menu.locator(".dropdown-header:visible").all_inner_texts()]
-        self.assertEqual(headers, ["Problems", "Algorithm Tags", "Origin Tags"])
-        self.assertEqual(menu.locator(".dropdown-divider:visible").count(), 2)
-
         # Pressing ArrowDown twice moves from "Potagowany" directly across the divider/header
         # to "Longest common increasing subsequence", and Enter selects it.
+        menu = self.dropdown_menu(page, "#problemsite_search")
         search_input = page.locator("#problemsite_search")
         search_input.press("ArrowDown")
         self.assertEqual(menu.locator(".dropdown-item.active").inner_text().strip(), "Potagowany")
@@ -475,4 +498,14 @@ class TestProblemsetTagSelectionTypeahead(TypeaheadBrowserTestCase):
 
         self.assertEqual(self._active_tags(page), [["algorithm", "lcis", "lcis"]])
         self.assert_dropdown_hidden(page, "#problemsite_search")
+
+        # Drilling into an origin info category ("get_origininfocategory_hints") returns uncategorized items,
+        # which must render 0 headers and 0 dividers.
+        self.type_query(page, "#problemsite_search", "Potyczki")
+        self.wait_for_hints(page, "#problemsite_search")
+        with page.expect_response(lambda r: "get_origininfocategory_hints" in r.url and r.status == 200):
+            self.click_hint(page, "#problemsite_search", "Potyczki Algorytmiczne - Year")
+        self.wait_for_hints(page, "#problemsite_search")
+        self.assertEqual(self.dropdown_headers(page, "#problemsite_search").count(), 0)
+        self.assertEqual(self.dropdown_dividers(page, "#problemsite_search").count(), 0)
         self.assertNoPageErrors()

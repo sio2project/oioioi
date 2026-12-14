@@ -4,7 +4,7 @@ export class Autocomplete {
         this.source = options.source;
         this.minLength = options.minLength ?? 2;
         this.maxItems = options.items ?? 10;
-        this.renderItem = options.render || ((item) => this._itemText(item));
+        this.renderItem = options.render || ((item, query) => this._highlightText(this._itemText(item), query));
         this.onSelect = options.onSelect || null;
         this.autoSelect = Boolean(options.autoSelect);
         this.fitToElement = Boolean(options.fitToElement);
@@ -18,7 +18,6 @@ export class Autocomplete {
         this.menu = document.createElement("ul");
         this.menu.className = "dropdown-menu";
         this.menu.setAttribute("role", "listbox");
-        this.input.insertAdjacentElement("afterend", this.menu);
 
         this.input.setAttribute("autocomplete", "off");
         this.input.setAttribute("aria-autocomplete", "list");
@@ -71,6 +70,9 @@ export class Autocomplete {
     }
 
     show() {
+        if (!this.menu.isConnected) {
+            this.input.insertAdjacentElement("afterend", this.menu);
+        }
         this._positionMenu();
         this.menu.classList.add("show");
         this.shown = true;
@@ -79,6 +81,7 @@ export class Autocomplete {
 
     hide() {
         this.menu.classList.remove("show");
+        this.menu.remove();
         this.shown = false;
         this.activeIndex = -1;
         this.items = [];
@@ -113,6 +116,31 @@ export class Autocomplete {
         return item && typeof item.name === "string" ? item.name : String(item ?? "");
     }
 
+    _highlightText(text, query) {
+        if (!query) {
+            return text;
+        }
+        const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const parts = text.split(new RegExp(`(${escaped})`, "gi"));
+        if (parts.length === 1) {
+            return text;
+        }
+        const fragment = document.createDocumentFragment();
+        parts.forEach((part, index) => {
+            if (!part) {
+                return;
+            }
+            if (index % 2 === 1) {
+                const strong = document.createElement("strong");
+                strong.textContent = part;
+                fragment.appendChild(strong);
+            } else {
+                fragment.appendChild(document.createTextNode(part));
+            }
+        });
+        return fragment;
+    }
+
     _itemCategory(item) {
         if (!this.separator || !item || typeof item !== "object") {
             return null;
@@ -122,8 +150,11 @@ export class Autocomplete {
     }
 
     _positionMenu() {
-        this.menu.style.top = `${this.input.offsetTop + this.input.offsetHeight}px`;
-        this.menu.style.left = `${this.input.offsetLeft}px`;
+        const style = window.getComputedStyle(this.input);
+        const marginTop = parseFloat(style.marginTop) || 0;
+        const marginLeft = parseFloat(style.marginLeft) || 0;
+        this.menu.style.top = `${this.input.offsetTop - marginTop + this.input.offsetHeight}px`;
+        this.menu.style.left = `${this.input.offsetLeft - marginLeft}px`;
         if (this.fitToElement) {
             this.menu.style.minWidth = `${this.input.offsetWidth}px`;
         }
