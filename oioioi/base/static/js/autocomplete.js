@@ -17,10 +17,13 @@ export class Autocomplete {
 
         this.menu = document.createElement("ul");
         this.menu.className = "dropdown-menu";
+        this.menu.id = `autocomplete-menu-${++Autocomplete._instanceCount}`;
         this.menu.setAttribute("role", "listbox");
 
         this.input.setAttribute("autocomplete", "off");
+        this.input.setAttribute("role", "combobox");
         this.input.setAttribute("aria-autocomplete", "list");
+        this.input.setAttribute("aria-controls", this.menu.id);
         this.input.setAttribute("aria-expanded", "false");
 
         this._onInput = () => this.lookup();
@@ -108,6 +111,7 @@ export class Autocomplete {
         this.activeIndex = -1;
         this.items = [];
         this.input.setAttribute("aria-expanded", "false");
+        this.input.removeAttribute("aria-activedescendant");
     }
 
     select(item) {
@@ -210,9 +214,12 @@ export class Autocomplete {
             prevCategory = category;
 
             const li = document.createElement("li");
+            li.setAttribute("role", "presentation");
             const button = document.createElement("button");
             button.type = "button";
+            button.id = `${this.menu.id}-option-${index}`;
             button.className = "dropdown-item";
+            button.tabIndex = -1;
             button.setAttribute("role", "option");
 
             const rendered = this.renderItem(item, query);
@@ -240,7 +247,13 @@ export class Autocomplete {
             const isActive = i === index;
             btn.classList.toggle("active", isActive);
             btn.setAttribute("aria-selected", isActive ? "true" : "false");
+            if (isActive) {
+                this.input.setAttribute("aria-activedescendant", btn.id);
+            }
         });
+        if (index < 0 || index >= buttons.length) {
+            this.input.removeAttribute("aria-activedescendant");
+        }
     }
 
     _handleKeyDown(e) {
@@ -271,5 +284,7 @@ export class Autocomplete {
         }
     }
 }
+
+Autocomplete._instanceCount = 0;
 
 window.Autocomplete = Autocomplete;
