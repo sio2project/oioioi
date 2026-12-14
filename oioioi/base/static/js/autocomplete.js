@@ -29,6 +29,7 @@ export class Autocomplete {
 
         this._onInput = () => this.lookup();
         this._onKeyDown = (e) => this._handleKeyDown(e);
+        this._onWindowKeyDown = (e) => this._handleWindowKeyDown(e);
         this._onBlur = () => this.hide();
         this._onMenuMouseDown = (e) => {
             // Prevent the input from blurring before the click event fires.
@@ -100,12 +101,16 @@ export class Autocomplete {
         this._positionMenu();
         this.menu.classList.add("show");
         this.shown = true;
+        // Capture Escape on window so we run before Bootstrap's document-level capture listener
+        // and don't close a parent dropdown (e.g. the navbar user menu).
+        window.addEventListener("keydown", this._onWindowKeyDown, true);
         this.input.setAttribute("aria-expanded", "true");
     }
 
     hide() {
         // Invalidate pending requests, so that a late response doesn't reopen the menu.
         this._requestId++;
+        window.removeEventListener("keydown", this._onWindowKeyDown, true);
         this.menu.classList.remove("show");
         this.menu.remove();
         this.shown = false;
@@ -254,6 +259,17 @@ export class Autocomplete {
         });
         if (index < 0 || index >= buttons.length) {
             this.input.removeAttribute("aria-activedescendant");
+        }
+    }
+
+    _handleWindowKeyDown(e) {
+        if (!this.shown || this.items.length === 0) {
+            return;
+        }
+        if (e.key === "Escape" && e.target === this.input) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.hide();
         }
     }
 
