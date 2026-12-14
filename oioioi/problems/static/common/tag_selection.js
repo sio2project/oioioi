@@ -57,6 +57,7 @@ function init_search_selection(id) {
             minLength: 2,
             fitToElement: true,
             autoSelect: false,
+            separator: "category",
             onSelect: function(item) {
                 // We also need to return a string to be put in the search box.
                 // Sometimes we will be forcing the search menu to reload

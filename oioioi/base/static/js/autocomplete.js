@@ -8,7 +8,8 @@ export class Autocomplete {
         this.onSelect = options.onSelect || null;
         this.autoSelect = Boolean(options.autoSelect);
         this.fitToElement = Boolean(options.fitToElement);
-        this.separator = options.separator === undefined ? "category" : options.separator;
+        // Name of the item field used to group hints under headers; grouping is off by default.
+        this.separator = options.separator || null;
 
         this.items = [];
         this.activeIndex = -1;
