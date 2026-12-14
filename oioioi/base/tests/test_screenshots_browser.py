@@ -6,6 +6,8 @@ before/after pairs taken from the same data at the same viewport size. Run with
 :class:`oioioi.base.tests.StyledBrowserTestCase` for the requirements.
 """
 
+from datetime import UTC, datetime, timedelta
+
 from django.contrib.auth.models import User
 from django.test.utils import override_settings
 from django.urls import reverse
@@ -324,8 +326,6 @@ class TestTypeaheadContestSearchScreenshots(ScreenshotTestCase):
     fixtures = ["test_contest_search", "test_contest", "test_extra_contests"]
 
     def setUp(self):
-        from datetime import UTC, datetime, timedelta
-
         super().setUp()
         with self.server_lock:
             # Fixtures give several contests the same creation_date, which select_contest sorts from a set.
