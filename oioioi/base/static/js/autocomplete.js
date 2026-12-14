@@ -5,6 +5,7 @@ export class Autocomplete {
         this.minLength = options.minLength ?? 2;
         this.maxItems = options.items ?? 10;
         this.renderItem = options.render || ((item, query) => this._highlightText(this._itemText(item), query));
+        this.itemLink = options.itemLink || null;
         this.onSelect = options.onSelect || null;
         this.autoSelect = Boolean(options.autoSelect);
         this.fitToElement = Boolean(options.fitToElement);
@@ -130,6 +131,10 @@ export class Autocomplete {
         } else {
             this.input.value = this._itemText(item);
         }
+        const href = this._itemLink(item);
+        if (href) {
+            window.location.href = href;
+        }
     }
 
     destroy() {
@@ -181,6 +186,14 @@ export class Autocomplete {
         return typeof category === "string" && category.length > 0 ? category : null;
     }
 
+    _itemLink(item) {
+        if (typeof this.itemLink !== "function") {
+            return null;
+        }
+        const href = this.itemLink(item);
+        return typeof href === "string" && href.length > 0 ? href : null;
+    }
+
     _positionMenu() {
         const style = window.getComputedStyle(this.input);
         const marginTop = parseFloat(style.marginTop) || 0;
@@ -221,24 +234,38 @@ export class Autocomplete {
 
             const li = document.createElement("li");
             li.setAttribute("role", "presentation");
-            const button = document.createElement("button");
-            button.type = "button";
-            button.id = `${this.menu.id}-option-${index}`;
-            button.className = "dropdown-item";
-            button.tabIndex = -1;
-            button.setAttribute("role", "option");
+            const href = this._itemLink(item);
+            const option = href ? document.createElement("a") : document.createElement("button");
+            if (href) {
+                option.href = href;
+            } else {
+                option.type = "button";
+            }
+            option.id = `${this.menu.id}-option-${index}`;
+            option.className = "dropdown-item";
+            option.tabIndex = -1;
+            option.setAttribute("role", "option");
 
             const rendered = this.renderItem(item, query);
             if (rendered instanceof Node) {
-                button.appendChild(rendered);
+                option.appendChild(rendered);
             } else {
-                button.textContent = String(rendered ?? "");
+                option.textContent = String(rendered ?? "");
             }
 
-            button.addEventListener("mouseenter", () => this._setActive(index));
-            button.addEventListener("click", () => this.select(item));
+            option.addEventListener("mouseenter", () => this._setActive(index));
+            option.addEventListener("click", (e) => {
+                // Let modified or non-primary clicks on links open in a new tab/window natively.
+                if (href && (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0)) {
+                    return;
+                }
+                if (href) {
+                    e.preventDefault();
+                }
+                this.select(item);
+            });
 
-            li.appendChild(button);
+            li.appendChild(option);
             this.menu.appendChild(li);
         });
 
@@ -248,16 +275,16 @@ export class Autocomplete {
 
     _setActive(index) {
         this.activeIndex = index;
-        const buttons = this.menu.querySelectorAll(".dropdown-item");
-        buttons.forEach((btn, i) => {
+        const options = this.menu.querySelectorAll(".dropdown-item");
+        options.forEach((opt, i) => {
             const isActive = i === index;
-            btn.classList.toggle("active", isActive);
-            btn.setAttribute("aria-selected", isActive ? "true" : "false");
+            opt.classList.toggle("active", isActive);
+            opt.setAttribute("aria-selected", isActive ? "true" : "false");
             if (isActive) {
-                this.input.setAttribute("aria-activedescendant", btn.id);
+                this.input.setAttribute("aria-activedescendant", opt.id);
             }
         });
-        if (index < 0 || index >= buttons.length) {
+        if (index < 0 || index >= options.length) {
             this.input.removeAttribute("aria-activedescendant");
         }
     }

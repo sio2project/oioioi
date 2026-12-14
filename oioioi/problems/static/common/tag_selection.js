@@ -58,6 +58,7 @@ function init_search_selection(id) {
             fitToElement: true,
             autoSelect: false,
             separator: "category",
+            itemLink: (item) => item.url,
             onSelect: function(item) {
                 // We also need to return a string to be put in the search box.
                 // Sometimes we will be forcing the search menu to reload
@@ -147,8 +148,6 @@ function init_search_selection(id) {
                     autocomplete.autoSelect = false;
                     autocomplete.setSource(source_default);
                     result = "";
-                } else if (item.url) {
-                    window.location.href = item.url;
                 }
 
                 return result;

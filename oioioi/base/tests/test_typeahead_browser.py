@@ -110,11 +110,15 @@ class TypeaheadBrowserTestCase(StyledBrowserTestCase):
         menu.wait_for(state="hidden")
         self.assertFalse(menu.is_visible())
 
-    def click_hint(self, page, input_selector, text):
-        """Clicks the visible dropdown item whose text matches ``text``."""
+    def hint_item(self, page, input_selector, text):
+        """Returns the visible dropdown item locator whose text matches ``text``."""
         menu = self.dropdown_menu(page, input_selector)
         menu.wait_for(state="visible")
-        item = self.dropdown_items(page, input_selector).filter(has_text=re.compile(rf"^\s*{re.escape(text)}\s*$")).first
+        return self.dropdown_items(page, input_selector).filter(has_text=re.compile(rf"^\s*{re.escape(text)}\s*$")).first
+
+    def click_hint(self, page, input_selector, text):
+        """Clicks the visible dropdown item whose text matches ``text``."""
+        item = self.hint_item(page, input_selector, text)
         item.hover()
         item.click()
 
@@ -288,13 +292,32 @@ class TestProblemsetTagSelectionTypeahead(TypeaheadBrowserTestCase):
             problem.main_problem_instance = ProblemInstance.objects.create(problem=problem, short_name=problem.short_name)
             problem.save()
 
-        page = self.open(reverse("problemset_main"))
+        problemset_url = reverse("problemset_main")
+        page = self.open(problemset_url)
 
         self.type_query(page, "#problemsite_search", "Zadan")
         hints = self.wait_for_hints(page, "#problemsite_search")
         self.assertIn("Zadanko", hints)
 
         expected_url = reverse("problem_site", kwargs={"site_key": "1"})
+        hint = self.hint_item(page, "#problemsite_search", "Zadanko")
+        self.assertEqual(hint.get_attribute("href"), expected_url)
+
+        # Middle-click and Ctrl/Cmd+click open the problem link in a new tab without navigating the current page.
+        for click_kwargs in ({"button": "middle"}, {"modifiers": ["ControlOrMeta"]}):
+            self.type_query(page, "#problemsite_search", "Zadan")
+            self.wait_for_hints(page, "#problemsite_search")
+            hint = self.hint_item(page, "#problemsite_search", "Zadanko")
+            with page.context.expect_page() as new_page_info:
+                hint.click(**click_kwargs)
+            new_page = new_page_info.value
+            new_page.wait_for_url(re.compile(rf"{re.escape(expected_url)}(?:\?|$)"))
+            self.assertEqual(urlparse(new_page.url).path, expected_url)
+            self.assertEqual(urlparse(page.url).path, problemset_url)
+            new_page.close()
+
+        self.type_query(page, "#problemsite_search", "Zadan")
+        self.wait_for_hints(page, "#problemsite_search")
         with page.expect_navigation():
             self.click_hint(page, "#problemsite_search", "Zadanko")
         self.assertEqual(urlparse(page.url).path, expected_url)

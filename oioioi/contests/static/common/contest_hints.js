@@ -10,13 +10,8 @@ function init_search_selection(id) {
             minLength: 2,
             fitToElement: true,
             autoSelect: false,
-            onSelect: (item) => {
-                const result = item.search_name || item.name;
-                if (item.url) {
-                    window.location.href = item.url;
-                }
-                return result;
-            },
+            itemLink: (item) => item.url,
+            onSelect: (item) => item.search_name || item.name,
         });
     });
 }
