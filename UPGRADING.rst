@@ -22,6 +22,22 @@ in ``default_settings.py``. If your ``settings.py`` assigns ``MIDDLEWARE`` from
 scratch instead of extending it, add the middleware as the first entry. Set
 ``HEALTH_CHECK_PATH = None`` to disable it.
 
+New C, C++ and their compiler versions in default settings.
+-----------------------------------------------------------
+
+C and C++ standards and their compiler version have been updated in default settings. If you have custom settings, this should not concern you.
+G++/GCC compiler was updated to version 14.2.0, new default C standard is GNU C17, and new default C++ standard is C++23, you can see the changes in:
+
+* ``oioioi/default_settings.py``
+* ``oioioi/deployment/settings.py.template``
+
+All these changes are backward compatible, so you can still use older standards and compilers if you want to.
+Problems that were created with older standards will continue to use those older versions of compilers and standards,
+if you want to change the standards for older problems, you can do it with a data migration,
+however it is not recommended, because older code might not compile with newer standards.
+
+Problems that are created after the upgrade will use the new standards and compilers by default.
+
 OAuth2 tokens of inactive users
 -------------------------------
 
