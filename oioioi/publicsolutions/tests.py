@@ -62,7 +62,7 @@ class TestPublicSolutions(TestCase):
         return datetime(2016, 1, 1, tzinfo=UTC)
 
     def assertUserSubmissionHTMLDataCount(self, html, username, count):
-        actual = len(re.findall((r'username.*"' + username + r'"').encode("utf-8"), html))
+        actual = len(re.findall(f'data-username="{re.escape(username)}"'.encode(), html))
         self.assertEqual(actual, count, f"Expected {count} html data, got {actual} in {html!s}")
 
     def test_solutions_in_menu(self):
