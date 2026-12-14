@@ -1,15 +1,18 @@
+from datetime import timedelta
+
 from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.test import RequestFactory
 from django.test.utils import override_settings
 from django.urls import reverse
 from django.urls.exceptions import NoReverseMatch
+from django.utils import timezone
 
 from oioioi.base.tests import TestCase
 from oioioi.contests.models import Contest, ProblemInstance
 from oioioi.contests.tests.utils import make_user_contest_admin
 from oioioi.participants.models import Participant
-from oioioi.rankings.models import Ranking
+from oioioi.rankings.models import Ranking, choose_for_recalculation, recalculate
 from oioioi.teachers.tests import change_contest_type
 from oioioi.usergroups import utils
 from oioioi.usergroups.models import ActionConfig, UserGroup
@@ -65,13 +68,36 @@ class TestAdmin(TestCase):
             url,
             {"app_label": "usergroups", "model_name": "usergroup", "field_name": "owners", "term": "test_user"},
         )
-        self.assertEqual({result["id"] for result in response.json()["results"]}, {"1001", "1002"})
+        results = response.json()["results"]
+        self.assertEqual({result["id"] for result in results}, {"1001", "1002"})
+        self.assertEqual(
+            {result["text"] for result in results},
+            {"Test User (test_user)", "Test User 2 (test_user2)"},
+        )
 
         response = self.client.get(
             url,
             {"app_label": "usergroups", "model_name": "usergroup", "field_name": "members", "term": "test_user"},
         )
-        self.assertEqual({result["id"] for result in response.json()["results"]}, {"1001", "1002", "1003", "1005"})
+        results = response.json()["results"]
+        self.assertEqual({result["id"] for result in results}, {"1001", "1002", "1003", "1005"})
+        self.assertEqual(
+            {result["text"] for result in results},
+            {
+                "Test User (test_user)",
+                "Test User 2 (test_user2)",
+                "Test User 3 (test_user3)",
+                "Inactive User (test_user_inactive)",
+            },
+        )
+
+        response = self.client.get(
+            url,
+            {"app_label": "usergroups", "model_name": "usergroup", "field_name": "members", "term": "no_name"},
+        )
+        results = response.json()["results"]
+        self.assertEqual({result["id"] for result in results}, {"2006"})
+        self.assertEqual(results[0]["text"], "no_name")
 
     def test_permissions(self):
         self.assertTrue(self.client.login(username="test_admin"))
@@ -630,6 +656,22 @@ class TestUserGroupRankings(TestCase):
         usergroup_ranking.refresh_from_db()
         self.assertFalse(contest_ranking.is_up_to_date())
         self.assertFalse(usergroup_ranking.is_up_to_date())
+
+    def test_recalculating_ranking_of_deleted_user_group(self):
+        contest = Contest.objects.get(id="c")
+        Ranking.objects.create(contest=contest, key="admin#g2001")
+
+        # The stored ranking of a deleted user group stays in the database
+        # and is invalidated together with the rest of the contest.
+        UserGroup.objects.get(id=2001).delete()
+        Ranking.invalidate_contest(contest)
+        Ranking.objects.update(cooldown_date=timezone.now() - timedelta(seconds=1))
+
+        recalculate(choose_for_recalculation())
+
+        ranking = Ranking.objects.get(contest=contest, key="admin#g2001")
+        self.assertTrue(ranking.is_up_to_date())
+        self.assertEqual(ranking.serialized["rows"], [])
 
 
 class RemoveUserGroupRankingsTest(TestCase):

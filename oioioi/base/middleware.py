@@ -1,12 +1,16 @@
+import logging
+
 from dateutil.parser import parse as parse_date
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import BACKEND_SESSION_KEY
 from django.core.exceptions import ImproperlyConfigured
-from django.http import HttpResponseNotAllowed
+from django.db import connection
+from django.http import HttpResponse, HttpResponseNotAllowed
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone, translation
+from django.utils.html import escape
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
@@ -14,6 +18,38 @@ from oioioi.base.preferences import ensure_preferences_exist_for_user
 from oioioi.base.utils.middleware import was_response_generated_by_exception
 from oioioi.base.utils.user import has_valid_name, has_valid_username
 from oioioi.su.utils import is_under_su
+
+logger = logging.getLogger(__name__)
+
+
+class HealthCheckMiddleware:
+    """Answers ``HEALTH_CHECK_PATH`` (``/healthz/`` by default) before any other
+    middleware runs, so that load balancer and Kubernetes probes skip sessions,
+    the ``ALLOWED_HOSTS`` check and DRF throttling.
+
+    Returns 200 when the database answers ``SELECT 1`` and 503 otherwise.
+    It should be the first middleware on the list.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+        self.path = getattr(settings, "HEALTH_CHECK_PATH", "/healthz/")
+
+    def __call__(self, request):
+        if self.path and request.path == self.path:
+            return self._health()
+        return self.get_response(request)
+
+    def _health(self):
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+                cursor.fetchone()
+        # pylint: disable=broad-except
+        except Exception:
+            logger.warning("Health check failed: database unavailable", exc_info=True)
+            return HttpResponse("database unavailable\n", status=503, content_type="text/plain")
+        return HttpResponse("ok\n", content_type="text/plain")
 
 
 class TimestampingMiddleware:
@@ -168,11 +204,11 @@ class CheckLoginMiddleware:
             return
 
         storage = messages.get_messages(request)
-        check_login_message = _("Your login - %(login)s - contains forbidden characters. ") % {"login": request.user.username}
+        check_login_message = _("Your login - %(login)s - contains forbidden characters. ") % {"login": escape(request.user.username)}
 
         check_name_message = _("Your name - %(name)s %(surname)s - contains forbidden characters. ") % {
-            "name": request.user.first_name,
-            "surname": request.user.last_name,
+            "name": escape(request.user.first_name),
+            "surname": escape(request.user.last_name),
         }
 
         message_appendix = _("Please click <a href='%(link)s'>here</a> to change it. It will take only a while.") % {"link": reverse("edit_profile")}

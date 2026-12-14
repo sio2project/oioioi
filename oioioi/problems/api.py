@@ -1,10 +1,15 @@
+import os
+
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
+from rest_framework.decorators import api_view
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -12,6 +17,7 @@ from rest_framework.views import APIView
 
 from oioioi.contests.models import Contest
 from oioioi.contests.utils import can_admin_contest
+from oioioi.filetracker.utils import stream_file
 from oioioi.problems.forms import PackageUploadForm
 from oioioi.problems.models import Problem, ProblemPackage
 from oioioi.problems.problem_sources import UploadedPackageSource
@@ -20,6 +26,7 @@ from oioioi.problems.serializers import (
     PackageUploadSerializer,
 )
 from oioioi.problems.utils import can_admin_problem
+from oioioi.programs.models import Test
 
 
 def _check_permissions(request, contest=None, existing_problem=None):
@@ -176,3 +183,97 @@ class PackageReuploadView(BasePackageUploadView):
         }
 
         return data
+
+
+def _statement_example_tests(problem):
+    # Sinolpack also marks "ocen" tests as EXAMPLE, but only the statement
+    # examples are published here.
+    return Test.objects.filter(
+        problem_instance=problem.main_problem_instance,
+        kind="EXAMPLE",
+    ).exclude(name__contains="ocen")
+
+
+problem_site_key_parameter = OpenApiParameter(
+    name="problem_site_key",
+    type=OpenApiTypes.STR,
+    location=OpenApiParameter.PATH,
+    description="Unique key of the problem in the problemset. You can find it after /problemset/problem/ in the URL of any page of the problem.",
+)
+
+
+@extend_schema(
+    parameters=[problem_site_key_parameter],
+    responses={
+        200: OpenApiTypes.OBJECT,
+        404: OpenApiTypes.OBJECT,
+    },
+    description="List the example tests of a problem with URLs of their input and output files.",
+)
+@api_view(["GET"])
+def problemset_example_tests(request, problem_site_key):
+    problem = get_object_or_404(Problem, problemsite__url_key=problem_site_key)
+    tests = _statement_example_tests(problem).order_by("order", "name")
+
+    result = []
+    for test in tests:
+        basename = f"{problem.short_name}{test.name}"
+        result.append(
+            {
+                "name": test.name,
+                "in_url": reverse(
+                    "api_problemset_example_test_file",
+                    kwargs={"problem_site_key": problem_site_key, "filename": f"{basename}.in"},
+                )
+                if test.input_file
+                else None,
+                "out_url": reverse(
+                    "api_problemset_example_test_file",
+                    kwargs={"problem_site_key": problem_site_key, "filename": f"{basename}.out"},
+                )
+                if test.output_file
+                else None,
+            }
+        )
+
+    return Response(result)
+
+
+@extend_schema(
+    parameters=[
+        problem_site_key_parameter,
+        OpenApiParameter(
+            name="filename",
+            type=OpenApiTypes.STR,
+            location=OpenApiParameter.PATH,
+            description="File name from the in_url or out_url of an example test: <problem short name><test name>.in or .out.",
+        ),
+    ],
+    responses={
+        (200, "application/octet-stream"): OpenApiTypes.BINARY,
+        404: OpenApiTypes.OBJECT,
+    },
+    description="Download the input or output file of an example test.",
+)
+@api_view(["GET"])
+def problemset_example_test_file(request, problem_site_key, filename):
+    problem = get_object_or_404(Problem, problemsite__url_key=problem_site_key)
+    base, ext = os.path.splitext(filename)
+    if ext not in (".in", ".out"):
+        raise Http404
+
+    short_name = problem.short_name
+    if not base.startswith(short_name):
+        raise Http404
+    test_name = base[len(short_name) :]
+
+    test = get_object_or_404(_statement_example_tests(problem), name=test_name)
+
+    if ext == ".in":
+        if not test.input_file:
+            raise Http404
+        return stream_file(test.input_file, filename)
+    else:
+        if not test.output_file:
+            raise Http404
+        return stream_file(test.output_file, filename)

@@ -12,6 +12,26 @@ Then run::
 
 and restart the judging machines.
 
+Health check endpoint
+---------------------
+
+``oioioi.base.middleware.HealthCheckMiddleware`` answers ``/healthz/`` (see
+``HEALTH_CHECK_PATH``) for load balancer and Kubernetes probes: 200 when the
+database answers, 503 otherwise. It is added at the beginning of ``MIDDLEWARE``
+in ``default_settings.py``. If your ``settings.py`` assigns ``MIDDLEWARE`` from
+scratch instead of extending it, add the middleware as the first entry. Set
+``HEALTH_CHECK_PATH = None`` to disable it.
+
+OAuth2 tokens of inactive users
+-------------------------------
+
+If OAuth2 is enabled, replace
+``'oauth2_provider.contrib.rest_framework.OAuth2Authentication'`` in
+``REST_FRAMEWORK['DEFAULT_AUTHENTICATION_CLASSES']`` with
+``'oioioi.oauth.authentication.ActiveUserOAuth2Authentication'`` (see
+``settings.py.template``). Unlike the original class, it refuses access tokens
+of deactivated users, as API tokens already are.
+
 Celery 5.6 and RabbitMQ 4
 -------------------------
 
