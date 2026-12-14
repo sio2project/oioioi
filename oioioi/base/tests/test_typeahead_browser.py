@@ -163,6 +163,18 @@ class TestUserSelectionTypeahead(TypeaheadBrowserTestCase):
         self.assert_dropdown_hidden(page, "#su-username")
         self.assertNoPageErrors()
 
+    def test_escape_keeps_navbar_menu_open(self):
+        page = self._open_admin_user_menu()
+
+        self.type_query(page, "#user-info", "test_user")
+        self.wait_for_hints(page, "#user-info")
+
+        # Escape closes only the hints, not the navbar dropdown that contains the input.
+        page.locator("#user-info").press("Escape")
+        self.assert_dropdown_hidden(page, "#user-info")
+        self.assertTrue(page.locator("#user-info").is_visible())
+        self.assertNoPageErrors()
+
     @override_settings(NUM_HINTS=2)
     def test_num_hints_limit(self):
         page = self._open_admin_user_menu()

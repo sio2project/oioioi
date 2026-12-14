@@ -265,6 +265,8 @@ export class Autocomplete {
             }
         } else if (e.key === "Escape") {
             e.preventDefault();
+            // Don't let Bootstrap also close a dropdown that contains the input (e.g. the navbar user menu).
+            e.stopPropagation();
             this.hide();
         }
     }
