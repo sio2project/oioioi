@@ -1,3 +1,5 @@
+import shutil
+
 import pytest
 from django.conf import settings
 from django.utils import translation
@@ -8,6 +10,7 @@ from oioioi.contests.tests import pytest_plugin as contests_plugin
 def pytest_addoption(parser):
     parser.addoption("--runslow", action="store_true", default=False, help="run slow tests")
     parser.addoption("--strict-template-vars", action="store_true", help="Raise errors for undefined template variables")
+    parser.addoption("--require-latex", action="store_true", default=False, help="fail tests needing latex if pdflatex is missing")
 
 
 # called for running each test
@@ -23,13 +26,17 @@ def pytest_configure(config):
 
 
 def pytest_collection_modifyitems(config, items):
-    # --runslow flag: do not skip slow tests
-    if config.getoption("--runslow", False):
-        return
-    skip_slow = pytest.mark.skip(reason="need --runslow option to run")
+    skip_slow = not config.getoption("--runslow", False)
+    skip_latex = shutil.which("pdflatex") is None and not config.getoption("--require-latex", False)
+
+    slow_marker = pytest.mark.skip(reason="need --runslow option to run")
+    latex_marker = pytest.mark.skip(reason="pdflatex is not installed")
+
     for item in items:
-        if "slow" in item.keywords:
-            item.add_marker(skip_slow)
+        if skip_slow and "slow" in item.keywords:
+            item.add_marker(slow_marker)
+        if skip_latex and "needs_latex" in item.keywords:
+            item.add_marker(latex_marker)
 
 
 # Removing links column from html report
