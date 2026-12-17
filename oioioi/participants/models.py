@@ -50,10 +50,12 @@ class Participant(models.Model):
 
         Used only when account is being deleted by user.
         """
-        try:
-            self.registration_model.erase_data()
-        except ObjectDoesNotExist:
-            pass
+        for rel in self._meta.related_objects:
+            if rel.one_to_one and issubclass(rel.related_model, RegistrationModel):
+                try:
+                    getattr(self, rel.get_accessor_name()).erase_data()
+                except ObjectDoesNotExist:
+                    pass
 
         self.status = "DELETED"
         self.anonymous = True
