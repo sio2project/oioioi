@@ -1,31 +1,17 @@
 function init_search_selection(id) {
-    $(function(){
-        const input = $('#' + id);
+    $(function() {
+        const input = document.getElementById(id);
+        if (!input) {
+            return;
+        }
 
-        const source_default = function(query, process) {
-            $.getJSON(input.data("hintsUrl"), {q: query}, process);
-        };
-
-        input.typeahead({
-            source: source_default,
+        new Autocomplete(input, {
+            source: (query) => Autocomplete.fetchHints(input.dataset.hintsUrl, {q: query}),
             minLength: 2,
             fitToElement: true,
             autoSelect: false,
-            followLinkOnSelect: true,
-            itemLink: function(item) {
-                return item.url;
-            },
-            matcher: function(item) {
-                if(!input.val()) {
-                    return false;
-                }
-                return true;
-            },
-            updater: function(item) {
-                let result = item.search_name || item.name;
-
-                return result;
-            },
+            itemLink: (item) => item.url,
+            onSelect: (item) => item.search_name || item.name,
         });
     });
 }

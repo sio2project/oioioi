@@ -6,13 +6,18 @@ before/after pairs taken from the same data at the same viewport size. Run with
 :class:`oioioi.base.tests.StyledBrowserTestCase` for the requirements.
 """
 
+from datetime import UTC, datetime, timedelta
+
 from django.contrib.auth.models import User
+from django.test.utils import override_settings
 from django.urls import reverse
 
 from oioioi.base.tests import StyledBrowserTestCase
+from oioioi.contests.current_contest import ContestMode
 from oioioi.contests.models import Contest, Submission
 from oioioi.forum.models import Category, Post, Thread
 from oioioi.forum.tests import get_contest_with_forum
+from oioioi.problems.models import OriginInfoValueLocalization
 
 VIEWPORT = {"width": 1280, "height": 800}
 
@@ -281,4 +286,86 @@ class TestTaskArchiveBehaviour(ScreenshotTestCase):
         page.mouse.move(0, 0)
         page.wait_for_selector(".tooltip", state="detached")
         self.assertEqual(link.get_attribute("data-bs-original-title"), title)
+        self.assertNoPageErrors()
+
+
+class TestTypeaheadUserSelectionScreenshots(ScreenshotTestCase):
+    fixtures = ["test_users", "teachers", "test_contest"]
+
+    def _open_typeahead(self, page, input_selector, query):
+        locator = page.locator(input_selector)
+        hints_url = locator.get_attribute("data-hints-url")
+        locator.focus()
+        with page.expect_response(lambda r: hints_url in r.url and r.status == 200):
+            locator.fill(query)
+        page.locator(f"{input_selector} ~ .dropdown-menu, {input_selector} + .dropdown-menu").wait_for(state="visible")
+
+    def test_navbar_user_selection_typeahead(self):
+        page = self.open(reverse("contest_dashboard", kwargs={"contest_id": "c"}), "test_admin")
+        page.click("#navbar-username")
+        page.wait_for_selector("#su-username", state="visible")
+        self._open_typeahead(page, "#su-username", "test_user")
+        self.screenshot(page, "typeahead-navbar-su")
+        self.assertNoPageErrors()
+
+    def test_teachers_members_typeahead(self):
+        from oioioi.teachers.utils import add_user_to_contest_as
+
+        contest = Contest.objects.get(id="c")
+        contest.controller_name = "oioioi.teachers.controllers.TeacherContestController"
+        contest.save()
+        add_user_to_contest_as(User.objects.get(username="test_user"), contest, "teacher")
+        page = self.open(reverse("show_members", kwargs={"contest_id": "c", "member_type": "pupil"}), "test_user")
+        self._open_typeahead(page, "#new-user", "test_user")
+        self.screenshot(page, "typeahead-teachers-members")
+        self.assertNoPageErrors()
+
+
+@override_settings(CONTEST_MODE=ContestMode.neutral)
+class TestTypeaheadContestSearchScreenshots(ScreenshotTestCase):
+    fixtures = ["test_contest_search", "test_contest", "test_extra_contests"]
+
+    def setUp(self):
+        super().setUp()
+        with self.server_lock:
+            # Fixtures give several contests the same creation_date, which select_contest sorts from a set.
+            base = datetime(2020, 1, 1, tzinfo=UTC)
+            for i, contest in enumerate(Contest.objects.order_by("id")):
+                Contest.objects.filter(pk=contest.pk).update(creation_date=base + timedelta(days=i))
+
+    def test_contest_search_typeahead(self):
+        page = self.open(reverse("select_contest"))
+        locator = page.locator("#filter_input")
+        hints_url = locator.get_attribute("data-hints-url")
+        locator.focus()
+        with page.expect_response(lambda r: hints_url in r.url and r.status == 200):
+            locator.fill("AA")
+        page.locator("#filter_input ~ .dropdown-menu, #filter_input + .dropdown-menu").wait_for(state="visible")
+        self.screenshot(page, "typeahead-contest-search")
+        self.assertNoPageErrors()
+
+
+@override_settings(PROBLEM_TAGS_VISIBLE=True, LANGUAGE_CODE="en")
+class TestTypeaheadProblemsetSearchScreenshots(ScreenshotTestCase):
+    fixtures = [
+        "test_problem_search",
+        "test_origin_tags",
+        "test_algorithm_tags",
+        "test_difficulty_tags",
+    ]
+
+    def setUp(self):
+        super().setUp()
+        with self.server_lock:
+            OriginInfoValueLocalization.objects.filter(language="").update(language="en")
+
+    def test_problemset_search_typeahead(self):
+        page = self.open(reverse("problemset_main"))
+        locator = page.locator("#problemsite_search")
+        hints_url = locator.get_attribute("data-hints-url")
+        locator.focus()
+        with page.expect_response(lambda r: hints_url in r.url and r.status == 200):
+            locator.fill("Al")
+        page.locator("#problemsite_search ~ .dropdown-menu, #problemsite_search + .dropdown-menu").wait_for(state="visible")
+        self.screenshot(page, "typeahead-problemset-search")
         self.assertNoPageErrors()

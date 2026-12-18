@@ -18,6 +18,7 @@ export default defineConfig([
         jQuery: "readonly",
         Cookies: "readonly",
         Highcharts: "readonly",
+        Autocomplete: "readonly",
 
         django: "readonly",
         gettext: "readonly",

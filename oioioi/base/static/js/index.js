@@ -1,5 +1,4 @@
 import "bootstrap"
-import "bootstrap-3-typeahead"
 
 //https://github.com/webpack-contrib/expose-loader/issues/188
 import 'fix.js!=!expose-loader?exposes=Cookies|default!js-cookie';
@@ -13,3 +12,4 @@ import "./bootstrap-tooltip-setup"
 import "./menu-setup"
 import "./highlight-setup"
 import "./clipboard-setup"
+import "./autocomplete"
