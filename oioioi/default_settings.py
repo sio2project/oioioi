@@ -823,6 +823,7 @@ RANKING_COOLDOWN_FACTOR = 2  # seconds
 RANKING_ERROR_COOLDOWN = 300  # seconds; Don't overwhelm the admins' mailbox :).
 RANKING_MIN_COOLDOWN = 5  # seconds
 RANKING_MAX_COOLDOWN = 100  # seconds
+RANKING_RECALC_TIMEOUT = 300  # seconds; after that another rankingsd may take over the recalculation.
 
 # Notifications configuration (client)
 # This one is for JavaScript WebSocket client.

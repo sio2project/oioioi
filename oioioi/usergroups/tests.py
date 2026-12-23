@@ -645,13 +645,15 @@ class TestUserGroupRankings(TestCase):
         self.assertIsNotNone(round)
         pi.round = None
         pi.save()
-        rc.invalidate_pi(pi)
+        with self.captureOnCommitCallbacks(execute=True):
+            rc.invalidate_pi(pi)
         self.assertTrue(contest_ranking.is_up_to_date())
         self.assertTrue(usergroup_ranking.is_up_to_date())
 
         pi.round = round
         pi.save()
-        rc.invalidate_pi(pi)
+        with self.captureOnCommitCallbacks(execute=True):
+            rc.invalidate_pi(pi)
         contest_ranking.refresh_from_db()
         usergroup_ranking.refresh_from_db()
         self.assertFalse(contest_ranking.is_up_to_date())
