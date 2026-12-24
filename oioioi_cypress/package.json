@@ -12,7 +12,7 @@
     "cy:open": "cypress open"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
+    "@types/node": "^25.8.0",
     "cypress": "^16.5.1",
     "typescript": "^5.9.3"
   }
